@@ -1,0 +1,14 @@
+# To Do アプリ
+
+GitHub Issues（`hmitsuji/to-do`）と Projects「to-do」を、スマホから見て動かすための PWA。
+サーバーはなく、画面（このリポジトリ）を GitHub Pages で配り、データは端末から GitHub API を直接読む。
+To Do の中身はこのリポジトリには入らない（to-do リポジトリは非公開のまま）。
+
+- 開く: https://hmitsuji.github.io/todo-app/ （Safari の共有 →「ホーム画面に追加」でアプリになる）
+- 初回だけ GitHub のトークン（`repo`・`project`）を入れる。端末の localStorage にだけ保存する
+- 送る・完了・やめる・Claude に頼むは、イシューに `/送って` `/完了` `/やめ` `/c <指示>` をコメントし、
+  常時オン端末 (Air) のディスパッチャ（3分ごと）が処理する。Status・期限・時刻だけは直接書き換える
+- 下準備のセッション（Code タブ）へのリンクは、ディスパッチャが to-do リポジトリの `app-state` ブランチに書く `app-state.json` から読む
+
+手元で確かめるときは、`gh auth token` を使う読み取り専用の中継を立てて `http://127.0.0.1:<port>/` で開く
+（127.0.0.1 で開くと API を `/gh` 経由にする）。
