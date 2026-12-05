@@ -12,6 +12,7 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
+  const VERSION = "2026-12-06.3"; // 設定画面の下に出す（新しい版になったかの確認用）
   // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
   const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
   const SUBS_PATH = "push-subscriptions.json"; // 端末ごとの購読。app-state ブランチに置き、Air が読んで送る
@@ -580,6 +581,7 @@
         <p class="hint">確認待ちになったとき・Claude が答えを待っているとき・返信が来たとき・送信したとき・朝のまとめ（8:30）に届きます。</p>
         <div id="push"><p class="hint">確認中…</p></div>` : ""}
         ${data && data.sessionsAt ? `<p class="hint">Air のセッション情報: ${ago(data.sessionsAt)}に更新</p>` : ""}
+        <p class="hint">版 ${VERSION}</p>
       </section>`;
     $("#save").onclick = async () => {
       const t = $("#tok").value.trim();

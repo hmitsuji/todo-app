@@ -1,6 +1,6 @@
 // アプリの画面（HTML・JS・CSS）だけをキャッシュする。GitHub API の応答は扱わない（常にネットから）。
 // 画面はネット優先: 更新をすぐ反映し、つながらないときだけキャッシュで開く。
-const CACHE = "todo-app-v2";
+const CACHE = "todo-app-v3";
 const SHELL = ["./", "index.html", "style.css", "md.js", "app.js", "manifest.webmanifest", "icons/icon-180.png", "icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {
@@ -18,7 +18,8 @@ self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== "GET" || u.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    // GitHub Pages は10分キャッシュさせるので、毎回サーバーに確かめる（古い app.js のままにならないように）
+    fetch(e.request.url, { cache: "no-cache", credentials: "same-origin" })
       .then((r) => {
         if (r.ok) {
           const copy = r.clone();
