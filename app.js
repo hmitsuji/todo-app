@@ -12,6 +12,9 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
+  // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
+  const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
+  const SUBS_PATH = "push-subscriptions.json"; // 端末ごとの購読。app-state ブランチに置き、Air が読んで送る
 
   const $ = (s, el = document) => el.querySelector(s);
   const view = $("#view");
@@ -194,6 +197,70 @@
     if (!data || !data.meta) data = { ...(data || {}), meta: await loadMeta() };
     await gql(`mutation($p: ID!, $c: ID!) { addProjectV2ItemById(input: { projectId: $p, contentId: $c }) { item { id } } }`, { p: data.meta.projectId, c: iss.node_id });
     return iss;
+  }
+
+  // ---- 通知（Web Push） --------------------------------------------------------------
+  const b64ToBytes = (s) => {
+    const b = atob((s + "=".repeat((4 - (s.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(b, (c) => c.charCodeAt(0));
+  };
+  const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+  async function readSubs() {
+    try {
+      const j = await api(`/repos/${OWNER}/${REPO}/contents/${SUBS_PATH}?ref=${STATE_REF}`);
+      const bin = atob(j.content.replace(/\n/g, ""));
+      return { list: JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))) || "[]"), sha: j.sha };
+    } catch (e) {
+      if (e.status === 404) return { list: [], sha: null };
+      throw e;
+    }
+  }
+  async function writeSubs(change, message) {
+    for (let i = 0; i < 3; i++) {
+      const { list, sha } = await readSubs();
+      const next = change(list);
+      const bytes = new TextEncoder().encode(JSON.stringify(next, null, 1));
+      let bin = "";
+      bytes.forEach((b) => (bin += String.fromCharCode(b)));
+      try {
+        await api(`/repos/${OWNER}/${REPO}/contents/${SUBS_PATH}`, {
+          method: "PUT",
+          body: JSON.stringify({ message, branch: STATE_REF, content: btoa(bin), ...(sha ? { sha } : {}) }),
+        });
+        return;
+      } catch (e) {
+        if (e.status !== 409 && e.status !== 422) throw e; // 同時に書かれた → 読み直してやり直す
+      }
+    }
+    throw new Error("通知の登録を保存できませんでした");
+  }
+  function deviceName() {
+    const ua = navigator.userAgent;
+    return /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Mac/.test(ua) ? "Mac" : "端末";
+  }
+  async function currentSub() {
+    if (!pushSupported()) return null;
+    const reg = await navigator.serviceWorker.ready;
+    return reg.pushManager.getSubscription();
+  }
+  async function enablePush() {
+    if (!pushSupported()) throw new Error("この画面では通知を使えません。ホーム画面に追加したアプリから開いてください");
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") throw new Error("通知が許可されませんでした（設定アプリ → 通知 → To Do で許可できます）");
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
+    const j = sub.toJSON();
+    await writeSubs((list) => [...list.filter((x) => x.endpoint !== j.endpoint), { endpoint: j.endpoint, keys: j.keys, ua: deviceName(), addedAt: new Date().toISOString() }],
+      `push: ${deviceName()} を登録`);
+  }
+  async function disablePush() {
+    const sub = await currentSub();
+    if (!sub) return;
+    const ep = sub.endpoint;
+    await sub.unsubscribe();
+    await writeSubs((list) => list.filter((x) => x.endpoint !== ep), `push: ${deviceName()} を外す`);
   }
 
   // ---- 判定 ---------------------------------------------------------------------
@@ -509,6 +576,9 @@
         <button class="big claude" id="save">保存</button>
         ${token ? `<button id="logout">この端末からトークンを消す</button>` : ""}
         <p class="hint">ホーム画面に追加すると、アプリとして開けます（Safari の共有ボタン →「ホーム画面に追加」）。</p>
+        ${token && !first ? `<h2>通知</h2>
+        <p class="hint">確認待ちになったとき・Claude が答えを待っているとき・返信が来たとき・送信したとき・朝のまとめ（8:30）に届きます。</p>
+        <div id="push"><p class="hint">確認中…</p></div>` : ""}
         ${data && data.sessionsAt ? `<p class="hint">Air のセッション情報: ${ago(data.sessionsAt)}に更新</p>` : ""}
       </section>`;
     $("#save").onclick = async () => {
@@ -528,6 +598,44 @@
         toast(e.message, true);
       }
     };
+    const pushBox = $("#push");
+    if (pushBox) {
+      const draw = async () => {
+        let sub = null;
+        try {
+          sub = await currentSub();
+        } catch (_) {}
+        if (!pushSupported()) {
+          pushBox.innerHTML = `<p class="hint">この画面では通知を使えません。Safari の共有 →「ホーム画面に追加」したアプリから開くと、ここで通知をオンにできます。</p>`;
+          return;
+        }
+        pushBox.innerHTML = sub && Notification.permission === "granted"
+          ? `<p>🔔 この端末で通知を受け取っています</p><button id="pushoff">この端末の通知をオフにする</button>`
+          : `<button class="big claude" id="pushon">🔔 この端末で通知を受け取る</button>`;
+        const on = $("#pushon"), off = $("#pushoff");
+        if (on) on.onclick = async () => {
+          on.disabled = true;
+          try {
+            await enablePush();
+            toast("通知をオンにしました");
+          } catch (e) {
+            toast(e.message, true);
+          }
+          draw();
+        };
+        if (off) off.onclick = async () => {
+          off.disabled = true;
+          try {
+            await disablePush();
+            toast("通知をオフにしました");
+          } catch (e) {
+            toast(e.message, true);
+          }
+          draw();
+        };
+      };
+      draw();
+    }
     const lo = $("#logout");
     if (lo) lo.onclick = () => {
       localStorage.clear();
@@ -581,7 +689,16 @@
     if (document.visibilityState === "visible") refresh();
   });
 
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+    // 通知を押したとき、開いているアプリをその画面に移して最新を読む
+    navigator.serviceWorker.addEventListener("message", (e) => {
+      if (e.data && e.data.type === "open") {
+        location.hash = e.data.hash || "#/";
+        refresh(true);
+      }
+    });
+  }
   render();
   refresh(true);
 })();
