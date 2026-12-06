@@ -355,8 +355,9 @@
   }
 
   function section(title, list, opts = {}) {
+    const cls = opts.cls ? ` class="${opts.cls}"` : "";
     if (!list.length) return "";
-    return `<section><h2>${title}<span class="cnt">${list.length}</span></h2>${list.map((it) => card(it, opts)).join("")}</section>`;
+    return `<section${cls}><h2>${title}<span class="cnt">${list.length}</span></h2>${list.map((it) => card(it, opts)).join("")}</section>`;
   }
 
   function renderHome() {
@@ -370,12 +371,12 @@
     const doing = take((it) => it.status === "In Progress(Hot)" || it.status === "In Progress").sort(bySort);
     const high = take((it) => prioOf(it) === "優先度:高" && it.status !== "Backlog").sort(bySort);
     const html =
-      section("👀 確認待ち", review, { step: true, send: true, status: false }) +
-      section("✋ Claude が答えを待っている", blocked) +
-      section("⚠️ 期限が近い", urgent) +
-      section("🔥 着手中", doing, { status: false }) +
-      section("🔺 優先度:高", high) +
-      section("🤖 Claude が作業中", running, { status: false });
+      section("👀 確認待ち", review, { cls: "s-review", step: true, send: true, status: false }) +
+      section("✋ Claude が答えを待っている", blocked, { cls: "s-blocked" }) +
+      section("⚠️ 期限が近い", urgent, { cls: "s-urgent" }) +
+      section("🔥 着手中", doing, { cls: "s-doing", status: false }) +
+      section("🔺 優先度:高", high, { cls: "s-high" }) +
+      section("🤖 Claude が作業中", running, { cls: "s-run", status: false });
     view.innerHTML = (html || `<p class="empty">今やることはありません 🎉</p>`) + footer();
   }
 

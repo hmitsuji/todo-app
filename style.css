@@ -146,3 +146,50 @@ button.armed { background: var(--bad) !important; color: #fff !important; border
   font-size: 14px; max-width: 90vw; box-shadow: 0 4px 16px rgba(0,0,0,.25);
 }
 #toast.err { background: var(--bad); }
+
+/* ===== デザイン「若葉」（2026-12-06）: 緑の帯のヘッダー・丸いカード・区分ごとの色帯・「324」のマーク ===== */
+:root {
+  --bg: #eff6f3; --fg: #10241f; --sub: #5d7770; --card: #fff; --line: #d8e7e1;
+  --accent: #0f8a73; --ok: #0f8a73; --chip: #e3f0eb;
+  --head1: #14a083; --head2: #0b7a66;
+  --c-review: #0f8a73; --c-urgent: #e0574f; --c-doing: #f2a43a; --c-blocked: #d9a400; --c-high: #c2417a; --c-run: #8ba6a0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1714; --fg: #e2efeb; --sub: #8ea9a2; --card: #13231f; --line: #21372f;
+    --accent: #2bb796; --ok: #2bb796; --chip: #1b2e29;
+    --head1: #0f6e5c; --head2: #0a4f42; --c-review: #2bb796; --c-run: #5f7a74;
+  }
+}
+#top { background: linear-gradient(135deg, var(--head1), var(--head2)); border: 0; color: #fff; padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: 12px; }
+#top h1 { font-size: 19px; }
+#top #back, #top #reload { color: #fff; }
+.logo {
+  font-family: "Arial Rounded MT Bold", ui-rounded, "M PLUS Rounded 1c", sans-serif; font-weight: 700;
+  background: #fff; color: var(--head2); border-radius: 9px; padding: 1px 8px 0; font-size: 16px; letter-spacing: .02em; line-height: 1.5;
+}
+#back:not([hidden]) + .logo { display: none; }
+.filters { top: calc(54px + env(safe-area-inset-top)); }
+section h2 { font-size: 15px; color: var(--fg); }
+.cnt { background: var(--accent); color: #fff; font-weight: 600; }
+.card { border: 0; border-left: 5px solid var(--line); border-radius: 16px; box-shadow: 0 2px 8px rgba(16,36,31,.06); padding: 12px 14px; margin: 8px 0; }
+@media (prefers-color-scheme: dark) { .card { box-shadow: none; } }
+.s-review .card { border-left-color: var(--c-review); }
+.s-urgent .card { border-left-color: var(--c-urgent); }
+.s-doing .card { border-left-color: var(--c-doing); }
+.s-blocked .card { border-left-color: var(--c-blocked); }
+.s-high .card { border-left-color: var(--c-high); }
+.s-run .card { border-left-color: var(--c-run); }
+.chip.p0, .due.today, .due.over { background: #fde2e0; color: #b42318; }
+.chip.p1, .chip.warn, .due.soon { background: #fdf0d5; color: #8a4b0b; }
+.chip.pend { background: #dff3ec; color: #0b6b59; }
+@media (prefers-color-scheme: dark) {
+  .chip.p0, .due.today, .due.over { background: #4a1f1c; color: #fda29b; }
+  .chip.p1, .chip.warn, .due.soon { background: #463316; color: #fcd34d; }
+  .chip.pend { background: #143a31; color: #7fe0c4; }
+}
+.fchip.on { background: var(--accent); border-color: var(--accent); }
+.prep .md { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+#tabs a span { height: 26px; display: flex; align-items: center; }
+#tabs a span svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#tabs a.on { color: var(--accent); font-weight: 600; }
