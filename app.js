@@ -12,7 +12,7 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
-  const VERSION = "2026-12-06.3"; // 設定画面の下に出す（新しい版になったかの確認用）
+  const VERSION = "2026-12-06.5"; // 設定画面の下に出す（新しい版になったかの確認用）
   // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
   const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
   const SUBS_PATH = "push-subscriptions.json"; // 端末ごとの購読。app-state ブランチに置き、Air が読んで送る
@@ -120,9 +120,10 @@
       after = c.pageInfo.endCursor;
     }
     const [meta, st] = await Promise.all([data && data.meta && data.meta.projectId ? data.meta : loadMeta(), loadSessions()]);
-    data = { items, meta, sessions: st.sessions || {}, sessionsAt: st.updatedAt || null, at: new Date().toISOString() };
+    data = { items, meta, sessions: st.sessions || {}, sessionsAt: st.updatedAt || null, usage: st.usage || null, at: new Date().toISOString() };
     ls.set("cache", data);
     updateBadge();
+    renderUsage();
     return data;
   }
 
@@ -326,6 +327,52 @@
   }
 
   // ---- 表示 ---------------------------------------------------------------------
+  // 上部の使用量（Claude・Codex の 5時間・週の枠）。Air のディスパッチャが app-state.json の usage に書く。
+  // ふだんは閉じて各サービスのいちばん高い使用率だけを出し、押すと枠ごとのバー・リセットの時刻を開く（開閉は端末に覚える）
+  function renderUsage() {
+    const el = $("#usage");
+    const u = data && data.usage;
+    const rows = [["Claude", u && u.claude], ["Codex", u && u.codex]].filter(([, x]) => x && x.windows && x.windows.length);
+    el.hidden = !rows.length;
+    if (!rows.length) return fitTop();
+    const open = ls.get("usageOpen", false);
+    const hm = (iso) => {
+      const d = new Date(iso);
+      const sameDay = d.toDateString() === new Date().toDateString();
+      return `${sameDay ? "" : `${d.getMonth() + 1}/${d.getDate()} `}${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+    };
+    const lvl = (pct) => (pct >= 80 ? "bad" : pct >= 50 ? "warn" : "");
+    const groups = rows.map(([name, x]) => {
+      const ws = x.windows.map((w) => {
+        const past = w.resetsAt && new Date(w.resetsAt) < new Date(); // リセット済み（Air が古い値のまま）
+        return { ...w, pct: past ? 0 : w.pct, reset: w.resetsAt && !past ? hm(w.resetsAt) : "" };
+      });
+      return { name, ws, at: x.at, stale: Date.now() - new Date(x.at) > 6 * 3600e3, max: Math.max(...ws.map((w) => w.pct)) };
+    });
+    el.classList.toggle("open", open);
+    el.innerHTML = open
+      ? `<div class="ugrid">${groups
+          .map((g) => g.ws
+            .map((w, i) => `<span class="un${g.stale ? " stale" : ""}">${i ? "" : `<b>${g.name}</b>`}</span><span class="ul">${esc(w.label)}</span>`
+              + `<span class="ub ${lvl(w.pct)}"><i style="width:${Math.min(100, w.pct)}%"></i></span><span class="up ${lvl(w.pct)}">${w.pct}%</span>`
+              + `<span class="ur">${w.reset ? `${w.reset} リセット` : ""}</span>`)
+            .join(""))
+          .join("")}</div><div class="uat">${groups.map((g) => `${g.name} ${ago(g.at)}`).join("・")}の値<span class="utg">▴</span></div>`
+      : groups.map((g) => `<span class="ug${g.stale ? " stale" : ""}"><b>${g.name}</b><span class="up ${lvl(g.max)}">${g.max}%</span></span>`).join("") + `<span class="utg">▾</span>`;
+    el.setAttribute("role", "button");
+    el.setAttribute("aria-expanded", String(open));
+    el.onclick = () => {
+      ls.set("usageOpen", !open);
+      renderUsage();
+    };
+    fitTop();
+  }
+  // 一覧の絞り込み欄はヘッダーの下に貼り付くので、使用量の行の分だけヘッダーが高くなったら合わせる
+  function fitTop() {
+    document.documentElement.style.setProperty("--toph", `${$("#top").offsetHeight}px`);
+  }
+  window.addEventListener("resize", fitTop);
+
   function ago(iso) {
     const s = (Date.now() - new Date(iso)) / 1000;
     if (s < 60) return "たった今";
@@ -703,5 +750,6 @@
     });
   }
   render();
+  renderUsage();
   refresh(true);
 })();
