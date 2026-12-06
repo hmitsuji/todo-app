@@ -221,3 +221,4 @@ section h2 { font-size: 15px; color: var(--fg); }
 #tabs a span { height: 26px; display: flex; align-items: center; }
 #tabs a span svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #tabs a.on { color: var(--accent); font-weight: 600; }
+.chip.new { background: var(--accent); color: #fff; font-weight: 700; }
