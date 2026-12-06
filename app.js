@@ -12,7 +12,7 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
-  const VERSION = "2026-12-06.8"; // 設定画面の下に出す（新しい版になったかの確認用）
+  const VERSION = "2026-12-06.9"; // 設定画面の下に出す（新しい版になったかの確認用）
   const KBD = matchMedia("(pointer: fine)").matches; // マウス・トラックパッドの端末（MBP）。⌘+Enter の案内を出す
   // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
   const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
@@ -409,10 +409,23 @@
     return `${d.getMonth() + 1}/${d.getDate()}`;
   }
 
+  // 新着のカードに出す「何があったか」の1行
+  function newsLine(it) {
+    const c = (it.comments || []).filter((x) => !/^\s*\/\S/.test(x.body || "")).pop();
+    if (!c) return "";
+    const first = (c.body || "").replace(/<!--[\s\S]*?-->/g, "").split("\n").map((l) => l.replace(/[*`#>]/g, "").trim()).find(Boolean) || "";
+    const cut = (t) => (t.length > 60 ? t.slice(0, 58) + "…" : t);
+    const what = c.body.startsWith(PREP) ? "🤖 下準備が戻ってきました"
+      : /^📩/.test(first) ? cut(first)
+      : /^🤖/.test(first) ? cut(first)
+      : `💬 ${cut(first)}`;
+    return `<span class="what">${esc(what)}</span><span class="when">${ago(c.at)}</span>`;
+  }
+
   function card(it, opts = {}) {
     const s = data.sessions[it.n];
+    const fresh = isNew(it);
     const chips = [
-      isNew(it) ? `<span class="chip new">新着</span>` : "",
       `<span class="chip t">${esc(typeOf(it))}</span>`,
       prioOf(it) ? `<span class="chip p${PRIOS.indexOf(prioOf(it))}">${esc(prioOf(it).replace("優先度:", ""))}</span>` : "",
       opts.status !== false && it.status && it.status !== "Todo" ? `<span class="chip s">${esc(STATUS_LABEL[it.status] || it.status)}</span>` : "",
@@ -421,7 +434,8 @@
       pendingOf(it.n) ? `<span class="chip pend">⏳ ${esc(pendingOf(it.n).cmd)} 処理待ち</span>` : "",
     ].join("");
     const step = opts.step ? lastStep(it) : "";
-    return `<a class="card" href="#/i/${it.n}">
+    return `<a class="card${fresh ? " fresh" : ""}" href="#/i/${it.n}">
+      ${fresh ? `<div class="news"><span class="dot"></span>${newsLine(it)}</div>` : ""}
       <div class="ttl"><span class="num">#${it.n}</span> ${esc(it.title)}</div>
       <div class="meta">${chips}</div>
       ${step ? `<div class="step">→ ${esc(step)}</div>` : ""}
