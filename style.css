@@ -221,4 +221,10 @@ section h2 { font-size: 15px; color: var(--fg); }
 #tabs a span { height: 26px; display: flex; align-items: center; }
 #tabs a span svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #tabs a.on { color: var(--accent); font-weight: 600; }
-.chip.new { background: var(--accent); color: #fff; font-weight: 700; }
+/* 新着（まだ開いていない、新しく動いたもの） */
+.card.fresh { background: color-mix(in srgb, var(--accent) 9%, var(--card)); border-left-color: var(--accent); border-left-width: 7px; box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent), 0 4px 14px rgba(15,138,115,.14); }
+.card.fresh .ttl { font-weight: 800; }
+.news { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+.news .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.news .when { flex: none; margin-left: auto; font-weight: 400; color: var(--sub); white-space: nowrap; }
+.news .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
