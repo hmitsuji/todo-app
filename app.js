@@ -334,7 +334,7 @@
     const u = data && data.usage;
     const rows = [["Claude", u && u.claude], ["Codex", u && u.codex]].filter(([, x]) => x && x.windows && x.windows.length);
     el.hidden = !rows.length;
-    if (!rows.length) return;
+    if (!rows.length) return fitTop();
     const open = ls.get("usageOpen", false);
     const hm = (iso) => {
       const d = new Date(iso);
@@ -365,7 +365,13 @@
       ls.set("usageOpen", !open);
       renderUsage();
     };
+    fitTop();
   }
+  // 一覧の絞り込み欄はヘッダーの下に貼り付くので、使用量の行の分だけヘッダーが高くなったら合わせる
+  function fitTop() {
+    document.documentElement.style.setProperty("--toph", `${$("#top").offsetHeight}px`);
+  }
+  window.addEventListener("resize", fitTop);
 
   function ago(iso) {
     const s = (Date.now() - new Date(iso)) / 1000;

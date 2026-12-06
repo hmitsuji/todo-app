@@ -187,7 +187,17 @@ button.armed { background: var(--bad) !important; color: #fff !important; border
   background: #fff; color: var(--head2); border-radius: 9px; padding: 1px 8px 0; font-size: 16px; letter-spacing: .02em; line-height: 1.5;
 }
 #back:not([hidden]) + .logo { display: none; }
-.filters { top: calc(54px + env(safe-area-inset-top)); }
+.filters { top: var(--toph, calc(54px + env(safe-area-inset-top))); }
+/* 使用量（緑のヘッダーの上なので白系で出す。50%以上は黄、80%以上は淡い赤） */
+#top #usage { color: rgba(255, 255, 255, 0.82); }
+#top #usage b { color: #fff; }
+#top #usage .utg { color: rgba(255, 255, 255, 0.82); }
+#top #usage .ub { background: rgba(255, 255, 255, 0.25); }
+#top #usage .ub i { background: #fff; }
+#top #usage .ub.warn i { background: #fde047; }
+#top #usage .ub.bad i { background: #fca5a5; }
+#top #usage .up.warn { color: #fde047; }
+#top #usage .up.bad { color: #fecaca; }
 section h2 { font-size: 15px; color: var(--fg); }
 .cnt { background: var(--accent); color: #fff; font-weight: 600; }
 .card { border: 0; border-left: 5px solid var(--line); border-radius: 16px; box-shadow: 0 2px 8px rgba(16,36,31,.06); padding: 12px 14px; margin: 8px 0; }
