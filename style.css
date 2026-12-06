@@ -174,9 +174,9 @@ button.armed { background: var(--bad) !important; color: #fff !important; border
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #07100e; --fg: #e9f4f1; --sub: #a5beb7; --card: #152823; --line: #2c463e;
-    --accent: #45d0ac; --ok: #45d0ac; --chip: #243c35;
-    --head1: #0f6e5c; --head2: #0a4f42; --c-review: #2bb796; --c-run: #5f7a74;
+    --bg: #0e1012; --fg: #eef2f1; --sub: #a8b3b0; --card: #252a2e; --line: #3a4247;
+    --accent: #4fd6b2; --ok: #4fd6b2; --chip: #363e43;
+    --head1: #13836c; --head2: #0d6352; --c-review: #2bb796; --c-run: #6d7d79;
   }
 }
 #top { background: linear-gradient(135deg, var(--head1), var(--head2)); border: 0; color: #fff; padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: 12px; }
@@ -229,19 +229,19 @@ section h2 { font-size: 15px; color: var(--fg); }
 .news .when { flex: none; margin-left: auto; font-weight: 400; color: var(--sub); white-space: nowrap; }
 .news .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 
-/* ダークモードの見やすさ（2026-12-06）: カードと地の差・小さい字の明るさ・塗りボタンの白字のコントラストを上げる */
+/* ダークモードの見やすさ（2026-12-06）: 地とカードは緑の入らないグレー、緑は差し色だけ。カードと地の差・小さい字の明るさ・塗りボタンの白字のコントラストを上げる */
 @media (prefers-color-scheme: dark) {
-  :root { --fill: #128069; }
+  :root { --fill: #16967b; }
   .card { box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
-  .chip, .due { color: #c8ddd7; }
-  .num { color: #93aea7; }
-  .step { color: #dbe9e5; }
+  .chip, .due { color: #d3dcda; }
+  .num { color: #9aa6a3; }
+  .step { color: #e2e8e6; }
   /* 白字を載せる塗りは、明るい緑ではなく少し深い緑にする */
   .cnt, .fchip.on, button.claude, button.send { background: var(--fill); border-color: var(--fill); color: #fff; }
-  .fields select, .fields input, .actions textarea, .new textarea, .settings input, .filters input { color: var(--fg); border-color: #355249; }
-  ::placeholder { color: #7f9b94; opacity: 1; }
-  .md code { background: #2a443d; color: #d6ebe5; }
+  .fields select, .fields input, .actions textarea, .new textarea, .settings input, .filters input { color: var(--fg); border-color: #444d53; }
+  ::placeholder { color: #8a9592; opacity: 1; }
+  .md code { background: #363e43; color: #e2e8e6; }
   .card.fresh { background: color-mix(in srgb, var(--accent) 15%, var(--card)); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent); }
   .card.fresh .ttl { font-weight: 700; }
-  .news .when { color: #b9d1ca; }
+  .news .when { color: #bcc6c3; }
 }
