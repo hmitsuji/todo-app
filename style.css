@@ -110,6 +110,16 @@ button.big { width: 100%; padding: 12px; font-weight: 700; border: 0; color: #ff
 button.send { background: var(--ok); }
 button.claude { background: var(--accent); }
 button.armed { background: var(--bad) !important; color: #fff !important; border-color: var(--bad); }
+/* 添付: ラベルを押すとファイル選択（iPhone は写真ライブラリ・写真を撮る・ファイルを選択） */
+.attach .pick { display: block; text-align: center; border: 1px dashed var(--line); border-radius: 10px; padding: 9px 12px; color: var(--sub); cursor: pointer; }
+.attach .pick input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.attach .files { list-style: none; margin: 6px 0 0; padding: 0; }
+.attach .files:empty { display: none; }
+.attach .files li { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 4px 4px 4px 10px; margin-top: 4px; font-size: 13px; }
+.attach .files li.up { border-color: color-mix(in srgb, var(--ok) 50%, var(--line)); }
+.attach .fn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attach .fs { color: var(--sub); font-size: 12px; white-space: nowrap; }
+.attach .rm { border: 0; background: none; padding: 2px 8px; font-size: 16px; color: var(--sub); }
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; }
 .fields label { display: flex; flex-direction: column; font-size: 12px; color: var(--sub); gap: 2px; min-width: 0; }

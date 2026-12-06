@@ -12,7 +12,7 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
-  const VERSION = "2026-12-06.10"; // 設定画面の下に出す（新しい版になったかの確認用）
+  const VERSION = "2026-12-06.11"; // 設定画面の下に出す（新しい版になったかの確認用）
   const KBD = matchMedia("(pointer: fine)").matches; // マウス・トラックパッドの端末（MBP）。⌘+Enter の案内を出す
   // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
   const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
@@ -200,6 +200,55 @@
     if (!data || !data.meta) data = { ...(data || {}), meta: await loadMeta() };
     await gql(`mutation($p: ID!, $c: ID!) { addProjectV2ItemById(input: { projectId: $p, contentId: $c }) { item { id } } }`, { p: data.meta.projectId, c: iss.node_id });
     return iss;
+  }
+
+  // 本文の最後に 📎 添付を足す（登録したあとで番号が決まってから置くため）
+  async function appendBody(iss, extra) {
+    const body = `${(iss.body || "").trim()}\n\n${extra}`.trim();
+    await api(`/repos/${OWNER}/${REPO}/issues/${iss.number}`, { method: "PATCH", body: JSON.stringify({ body }) });
+    iss.body = body;
+  }
+
+  // ---- 添付（attach.js） ---------------------------------------------------------------
+  // 選んだファイルは画面を描き直しても残るよう、イシュー番号（登録画面は "new"）ごとに持つ
+  const picked = {};
+  const pickerHtml = () => `<div class="attach">
+      <label class="pick">📎 写真・ファイルを添付<input type="file" id="files" multiple></label>
+      <ul class="files" id="flist"></ul>
+    </div>`;
+  function bindPicker(key) {
+    const list = (picked[key] = picked[key] || []);
+    const draw = () => {
+      $("#flist").innerHTML = list.map((f, i) => `<li class="${f._att ? "up" : ""}"><span class="fn">${esc(f.name)}</span><span class="fs">${Attach.size(f.size)}${f._att ? " ✓" : ""}</span>
+        <button type="button" class="rm" data-i="${i}" aria-label="外す">×</button></li>`).join("");
+      $("#flist").querySelectorAll(".rm").forEach((b) => (b.onclick = () => {
+        list.splice(+b.dataset.i, 1);
+        draw();
+      }));
+    };
+    $("#files").onchange = (e) => {
+      const { ok, rejected } = Attach.check([...e.target.files]);
+      list.push(...ok);
+      e.target.value = "";
+      if (rejected.length) toast(`${rejected.map((f) => f.name).join("・")} は大きすぎます（1ファイル ${Attach.size(Attach.MAX)} まで）`, true);
+      draw();
+    };
+    draw();
+    return { list, draw };
+  }
+  // 選んだファイルを置いて、📎 の段落を返す（なければ ""）。btn に進み具合を出す
+  async function uploadPicked(key, n, btn) {
+    const list = picked[key] || [];
+    if (!list.length) return "";
+    const label = btn.textContent;
+    try {
+      const out = await Attach.upload((p, o) => api(p, o), `${OWNER}/${REPO}`, n, list, (i, total) => {
+        btn.textContent = i < total ? `📎 アップロード中 ${i + 1}/${total}…` : label;
+      });
+      return Attach.markdown(out);
+    } finally {
+      btn.textContent = label;
+    }
   }
 
   // ---- 通知（Web Push） --------------------------------------------------------------
@@ -519,7 +568,10 @@
     else if (/^📩/.test(body)) kind = "mail";
     else if (isBot(c)) kind = "bot";
     else if (/^\//.test(body)) kind = "cmd";
-    if (kind === "cmd") return `<div class="cm cmd"><span>${esc(body.split("\n")[0].slice(0, 80))}</span><time>${ago(c.at)}</time></div>`;
+    if (kind === "cmd") {
+      const att = (body.match(/^- \[[^\]]*\]\(https:\/\/github\.com\/[^)]+\/blob\/attachments\//gm) || []).length;
+      return `<div class="cm cmd"><span>${esc(body.split("\n")[0].slice(0, 80))}${att ? `　📎 ${att}件` : ""}</span><time>${ago(c.at)}</time></div>`;
+    }
     return `<div class="cm ${kind}"><time>${ago(c.at)}</time><div class="md">${md(body)}</div></div>`;
   }
 
@@ -548,6 +600,7 @@
     const pend = pendingOf(it.n);
     const comments = (it.comments || []).filter((c) => c !== prep);
     const statuses = data.meta.status.options.map((o) => o.name).filter((x) => x !== "Done");
+    const prevAsk = $("#ask") && $("#ask").dataset.n === String(it.n) ? $("#ask").value : ""; // 読み込み後の描き直しで消さない
     view.innerHTML = `
       <article class="issue">
         <h2 class="ititle">${esc(it.title)}</h2>
@@ -563,7 +616,8 @@
         ${closed ? "" : `
         <div class="actions">
           ${canSend(it) ? `<button class="big send" id="send">📤 このまま送って完了にする</button>` : ""}
-          <textarea id="ask" rows="2" placeholder="Claude にやってほしいこと（空なら『やって』）${KBD ? "　⌘+Enter で送る" : ""}"></textarea>
+          <textarea id="ask" data-n="${it.n}" rows="2" placeholder="Claude にやってほしいこと（空なら『やって』）${KBD ? "　⌘+Enter で送る" : ""}"></textarea>
+          ${pickerHtml()}
           <button class="big claude" id="claude">🤖 Claude にやってもらう</button>
           <div class="row">
             <button id="done">✅ 完了</button>
@@ -611,11 +665,18 @@
         }, 4000);
       };
     };
+    $("#ask").value = prevAsk;
+    bindPicker(it.n);
     const send = $("#send");
     if (send) twoTap(send, "もう一度押すと送ります", () => run(send, () => postComment(it.n, "/送って"), "送信を頼みました。3分以内に Air が送ります"));
     $("#claude").onclick = () => {
       const t = $("#ask").value.trim();
-      run($("#claude"), () => postComment(it.n, t ? `/c ${t}` : "/c"), "Claude に回しました。3分以内に Air で始まります");
+      run($("#claude"), async () => {
+        const att = await uploadPicked(it.n, it.n, $("#claude"));
+        await postComment(it.n, (t ? `/c ${t}` : "/c") + (att ? `\n\n${att}` : ""));
+        delete picked[it.n];
+        $("#ask").value = "";
+      }, "Claude に回しました。3分以内に Air で始まります");
     };
     // ⌘+Enter（Windows・Android のキーボードは Ctrl+Enter）で、ボタンを押したのと同じにする。変換中の Enter は除く
     $("#ask").addEventListener("keydown", (e) => {
@@ -636,6 +697,7 @@
       <section class="new">
         <h2>To Do を登録</h2>
         <textarea id="text" rows="5" placeholder="一言でよい（例: 金曜までに BAO の請求書確認）&#10;2行目以降はメモ"></textarea>
+        ${pickerHtml()}
         <button class="big claude" id="add">登録する</button>
         <p class="hint">書いたまま「未整理」で登録し、数分で Claude がタイトル・種類・期限を整えます。</p>
         <div id="added"></div>
@@ -643,21 +705,35 @@
     const ta = $("#text");
     ta.value = ls.get("draft", "");
     ta.oninput = () => ls.set("draft", ta.value);
-    $("#add").onclick = async () => {
+    const pk = bindPicker("new");
+    const add = $("#add");
+    // 登録できたのに添付だけ失敗したときは、同じイシューに添付だけやり直す（二重に登録しない）
+    let made = null;
+    const label = () => (add.textContent = made ? `📎 添付をやり直す（#${made.number}）` : "登録する");
+    add.onclick = async () => {
       const t = ta.value.trim();
-      if (!t) return ta.focus();
-      $("#add").disabled = true;
+      if (!made && !t) return ta.focus();
+      add.disabled = true;
       try {
-        const iss = await createTodo(t);
-        ta.value = "";
-        ls.set("draft", "");
-        $("#added").insertAdjacentHTML("afterbegin", `<a class="card" href="#/i/${iss.number}"><div class="ttl"><span class="num">#${iss.number}</span> ${esc(iss.title)}</div><div class="meta"><span class="chip">未整理</span></div></a>`);
-        toast("登録しました");
+        if (!made) {
+          made = await createTodo(t);
+          ta.value = "";
+          ls.set("draft", "");
+          $("#added").insertAdjacentHTML("afterbegin", `<a class="card" href="#/i/${made.number}"><div class="ttl"><span class="num">#${made.number}</span> ${esc(made.title)}</div><div class="meta"><span class="chip">未整理</span></div></a>`);
+        }
+        const att = await uploadPicked("new", made.number, add);
+        if (att) await appendBody(made, att);
+        toast(att ? `登録しました（添付 ${pk.list.length}件）` : "登録しました");
+        pk.list.length = 0;
+        pk.draw();
+        made = null;
         refresh(true);
       } catch (e) {
-        toast(e.message, true);
+        toast(made ? `登録はできました。添付に失敗: ${e.message}` : e.message, true);
+        pk.draw();
       }
-      $("#add").disabled = false;
+      label();
+      add.disabled = false;
     };
   }
 
