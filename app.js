@@ -12,7 +12,7 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
-  const VERSION = "2026-12-06.7"; // 設定画面の下に出す（新しい版になったかの確認用）
+  const VERSION = "2026-12-06.8"; // 設定画面の下に出す（新しい版になったかの確認用）
   const KBD = matchMedia("(pointer: fine)").matches; // マウス・トラックパッドの端末（MBP）。⌘+Enter の案内を出す
   // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
   const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
@@ -315,6 +315,32 @@
     const p = PRIOS.indexOf(prioOf(it));
     return [s < 0 ? 9 : s, p < 0 ? 9 : p, it.due || "9999"];
   }
+  // 最後に動いた時刻: いちばん新しいコメント（Claude の下準備・📩 返信・メモ）。自分の `/c` などの指示コメントは数えない
+  const activityAt = (it) =>
+    (it.comments || []).filter((c) => !/^\s*\/\S/.test(c.body || "")).reduce((m, c) => (c.at > m ? c.at : m), "");
+  // 開いて見た時刻（端末ごと）。これより後に動いたものを「新着」にする
+  function seenMap() {
+    let m = ls.get("seen", null);
+    if (!m && data) {
+      // 初めてのときは、今あるものを全部「見た」にする（全部が新着にならないように）
+      m = {};
+      for (const it of data.items) m[it.n] = activityAt(it) || new Date().toISOString();
+      ls.set("seen", m);
+    }
+    return m || {};
+  }
+  const isNew = (it) => {
+    const a = activityAt(it);
+    return !!a && a > (seenMap()[it.n] || "");
+  };
+  function markSeen(n) {
+    if (!data && !ls.get("seen", null)) return;
+    const m = seenMap();
+    m[n] = new Date().toISOString();
+    ls.set("seen", m);
+  }
+  // 確認待ちの並び: 新着（下準備が戻ってきた・返信やコメントが付いた）を上に、その中も新しく動いた順
+  const byFresh = (a, b) => (isNew(b) - isNew(a)) || (activityAt(a) < activityAt(b) ? 1 : activityAt(a) > activityAt(b) ? -1 : bySort(a, b));
   const bySort = (a, b) => {
     const x = sortKey(a), y = sortKey(b);
     for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
@@ -386,6 +412,7 @@
   function card(it, opts = {}) {
     const s = data.sessions[it.n];
     const chips = [
+      isNew(it) ? `<span class="chip new">新着</span>` : "",
       `<span class="chip t">${esc(typeOf(it))}</span>`,
       prioOf(it) ? `<span class="chip p${PRIOS.indexOf(prioOf(it))}">${esc(prioOf(it).replace("優先度:", ""))}</span>` : "",
       opts.status !== false && it.status && it.status !== "Todo" ? `<span class="chip s">${esc(STATUS_LABEL[it.status] || it.status)}</span>` : "",
@@ -412,7 +439,7 @@
     const items = data.items;
     const used = new Set();
     const take = (f) => items.filter((it) => !used.has(it.n) && f(it)).map((it) => (used.add(it.n), it));
-    const review = take((it) => it.status === "確認待ち").sort(bySort);
+    const review = take((it) => it.status === "確認待ち").sort(byFresh);
     const blocked = take((it) => data.sessions[it.n] && data.sessions[it.n].blocked);
     const running = take((it) => it.status === "Claude");
     const urgent = take((it) => daysTo(it.due) !== null && daysTo(it.due) <= 3).sort((a, b) => (a.due < b.due ? -1 : 1));
@@ -483,6 +510,7 @@
   }
 
   async function renderIssue(n) {
+    markSeen(n);
     let it = data.items.find((x) => x.n === n);
     if (it) drawIssue(it, true);
     else view.innerHTML = `<p class="empty">読み込み中…</p>`;
