@@ -12,7 +12,7 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
-  const VERSION = "2026-12-06.6"; // 設定画面の下に出す（新しい版になったかの確認用）
+  const VERSION = "2026-12-06.7"; // 設定画面の下に出す（新しい版になったかの確認用）
   const KBD = matchMedia("(pointer: fine)").matches; // マウス・トラックパッドの端末（MBP）。⌘+Enter の案内を出す
   // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
   const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
@@ -521,8 +521,8 @@
         ${closed ? "" : `
         <div class="actions">
           ${canSend(it) ? `<button class="big send" id="send">📤 このまま送って完了にする</button>` : ""}
-          <textarea id="ask" rows="2" placeholder="${it.status === "確認待ち" ? "直してほしいこと（空なら『やって』）" : "Claude への指示（空なら『やって』）"}${KBD ? "　⌘+Enter で送る" : ""}"></textarea>
-          <button class="big claude" id="claude">🤖 ${it.status === "確認待ち" ? "Claude に直させる" : "Claude に頼む"}</button>
+          <textarea id="ask" rows="2" placeholder="Claude にやってほしいこと（空なら『やって』）${KBD ? "　⌘+Enter で送る" : ""}"></textarea>
+          <button class="big claude" id="claude">🤖 Claude にやってもらう</button>
           <div class="row">
             <button id="done">✅ 完了</button>
             <button id="drop">🗑 やめる</button>
