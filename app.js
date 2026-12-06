@@ -213,7 +213,7 @@
   // 選んだファイルは画面を描き直しても残るよう、イシュー番号（登録画面は "new"）ごとに持つ
   const picked = {};
   const pickerHtml = () => `<div class="attach">
-      <label class="pick">📎 写真・ファイルを添付<input type="file" id="files" multiple></label>
+      <label class="pick">📎 写真・ファイルを添付${KBD ? "<small>ここにドラッグ・⌘+V で貼り付けても付けられます</small>" : ""}<input type="file" id="files" multiple></label>
       <ul class="files" id="flist"></ul>
     </div>`;
   function bindPicker(key) {
@@ -226,16 +226,63 @@
         draw();
       }));
     };
-    $("#files").onchange = (e) => {
-      const { ok, rejected } = Attach.check([...e.target.files]);
+    const add = (files) => {
+      const { ok, rejected } = Attach.check(files);
       list.push(...ok);
-      e.target.value = "";
       if (rejected.length) toast(`${rejected.map((f) => f.name).join("・")} は大きすぎます（1ファイル ${Attach.size(Attach.MAX)} まで）`, true);
       draw();
     };
+    $("#files").onchange = (e) => {
+      add([...e.target.files]);
+      e.target.value = "";
+    };
+    $("#files")._add = add; // ドラッグ・貼り付け（下の document のリスナー）から使う
     draw();
     return { list, draw };
   }
+  // ドラッグ＆ドロップ: 添付欄のある画面なら、画面のどこに落としても添付に足す（欄を光らせる）。
+  // 添付欄のない画面でも、落としたファイルをブラウザが開いて画面が切り替わらないよう止める
+  const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  let dragDepth = 0;
+  const dragMark = (on) => {
+    const a = $(".attach");
+    if (a) a.classList.toggle("drag", on);
+  };
+  document.addEventListener("dragenter", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth++;
+    dragMark(true);
+  });
+  document.addEventListener("dragover", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = $("#files") ? "copy" : "none";
+  });
+  document.addEventListener("dragleave", (e) => {
+    if (!hasFiles(e)) return;
+    if (--dragDepth <= 0) {
+      dragDepth = 0;
+      dragMark(false);
+    }
+  });
+  document.addEventListener("drop", (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    dragMark(false);
+    const inp = $("#files");
+    if (inp && inp._add && e.dataTransfer.files.length) inp._add([...e.dataTransfer.files]);
+  });
+  // 貼り付け: スクリーンショットや Finder でコピーしたファイルを ⌘+V で添付に足す（文字だけのときはふつうに貼る）
+  document.addEventListener("paste", (e) => {
+    const inp = $("#files");
+    const files = e.clipboardData ? [...e.clipboardData.files] : [];
+    if (!inp || !inp._add || !files.length) return;
+    e.preventDefault();
+    inp._add(files);
+  });
+
   // 選んだファイルを置いて、📎 の段落を返す（なければ ""）。btn に進み具合を出す
   async function uploadPicked(key, n, btn) {
     const list = picked[key] || [];
