@@ -6,7 +6,7 @@ To Do の中身はこのリポジトリには入らない（to-do リポジト�
 
 - 開く: https://hmitsuji.github.io/todo-app/ （Safari の共有 →「ホーム画面に追加」でアプリになる）
 - 初回だけ GitHub のトークン（`repo`・`project`）を入れる。端末の localStorage にだけ保存する
-- 送る・完了・やめる・Claude に頼むは、イシューに `/送って` `/完了` `/やめ` `/c <指示>` をコメントし、
+- 送る・完了・やめる・Claude にやってもらうは、イシューに `/送って` `/完了` `/やめ` `/c <指示>` をコメントし、
   常時オン端末 (Air) のディスパッチャ（3分ごと）が処理する。Status・期限・時刻だけは直接書き換える
 - 通知（Web Push）: 設定の「この端末で通知を受け取る」で、端末の購読を to-do リポジトリの `app-state` ブランチの
   `push-subscriptions.json` に書く。送るのは Air の `claude-dotfiles/always-on/todo-runner/push.py`（鍵は Air の `~/.config/todo-push/vapid.pem`、
