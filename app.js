@@ -12,7 +12,7 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
-  const VERSION = "2026-12-06.12"; // 設定画面の下に出す（新しい版になったかの確認用）
+  const VERSION = "2026-12-09.1"; // 設定画面の下に出す（新しい版になったかの確認用）
   const KBD = matchMedia("(pointer: fine)").matches; // マウス・トラックパッドの端末（MBP）。⌘+Enter の案内を出す
   // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
   const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
@@ -586,7 +586,7 @@
         const back = g.filter((it) => it.status === "Backlog" || prioOf(it) === "優先度:低");
         const main = g.filter((it) => !back.includes(it));
         return `<section><h2>${esc(t)}<span class="cnt">${g.length}</span></h2>${main.map((it) => card(it)).join("")}
-          ${back.length ? `<details class="more"><summary>後回し・優先度:低 ${back.length}件</summary>${back.map((it) => card(it)).join("")}</details>` : ""}</section>`;
+          ${back.length ? `<details class="more"><summary>後回し・優先度:低 ${back.length}件</summary><div class="dgrid">${back.map((it) => card(it)).join("")}</div></details>` : ""}</section>`;
       }).join("") || `<p class="empty">該当なし</p>`}
       ${footer()}`;
     const save = (patch) => {
@@ -657,6 +657,7 @@
           ${closed ? `<span class="chip s">閉じています</span>` : ""}
           ${pend ? `<span class="chip pend">⏳ ${esc(pend.cmd)} を Air が処理待ち（3分ごと）</span>` : ""}
         </div>
+        <div class="cols"><div class="side">
         ${s ? `<a class="session ${s.blocked ? "blocked" : ""}" href="${esc(s.url)}" target="_blank" rel="noopener">
             ${s.blocked ? "✋ Claude が答えを待っています" : it.status === "Claude" ? "🟢 Claude が作業中" : "💬 下準備のセッションが開いています"}
             <small>Code タブで${it.status === "Claude" ? "途中を見る" : "続きを話す"} ›</small></a>` : ""}
@@ -676,12 +677,14 @@
             <label>時刻<input id="time" placeholder="14:00-15:00 Meet" value="${esc(it.time || "")}"></label>
           </div>
         </div>`}
+        </div><div class="main">
         ${prep ? `<section class="prep"><h3>最新の下準備 <time>${ago(prep.at)}</time></h3><div class="md">${md(prep.body.replace(/^🤖 Claude の下準備[^\n]*\n/, ""))}</div></section>` : ""}
         ${it.body.trim() ? `<section class="body"><h3>メモ</h3><div class="md">${md(it.body)}</div></section>` : ""}
         <section class="thread"><h3>やり取り${partial ? "（読み込み中…）" : ""}</h3>
           ${comments.length > 8 ? `<details class="more"><summary>前の ${comments.length - 8} 件</summary>${comments.slice(0, -8).map(commentHtml).join("")}</details>` : ""}
           ${comments.slice(-8).map(commentHtml).join("") || `<p class="empty sm">なし</p>`}
         </section>
+        </div></div>
         <p class="foot"><a href="${esc(it.url)}" target="_blank" rel="noopener">GitHub で開く</a></p>
       </article>`;
     if (closed) return;
