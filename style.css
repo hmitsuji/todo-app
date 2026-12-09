@@ -362,3 +362,12 @@ section h2 { font-size: 15px; color: var(--fg); }
   .kcol .card { cursor: grab; }
   .kcol .card:hover { transform: none; }
 }
+
+/* やることのカンバン（2026-12-09）: 区分ごとの列。色帯は区分の色（.s-review など）をそのまま使う */
+.vbar { padding: 2px 0 4px; }
+.kanban.home .kcol .card .step { -webkit-line-clamp: 3; }
+@media (min-width: 1000px) {
+  .vbar { padding: 6px 0 4px; }
+  .kanban.home { height: calc(100vh - var(--toph, 64px) - 84px); }
+  .kanban.home .kcol { max-width: 380px; }
+}

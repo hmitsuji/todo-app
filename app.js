@@ -12,7 +12,7 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
-  const VERSION = "2026-12-09.2"; // 設定画面の下に出す（新しい版になったかの確認用）
+  const VERSION = "2026-12-09.3"; // 設定画面の下に出す（新しい版になったかの確認用）
   const KBD = matchMedia("(pointer: fine)").matches; // マウス・トラックパッドの端末（MBP）。⌘+Enter の案内を出す
   // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
   const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
@@ -555,15 +555,32 @@
     const urgent = take((it) => daysTo(it.due) !== null && daysTo(it.due) <= 3).sort((a, b) => (a.due < b.due ? -1 : 1));
     const doing = take((it) => it.status === "In Progress(Hot)" || it.status === "In Progress").sort(bySort);
     const high = take((it) => prioOf(it) === "優先度:高" && it.status !== "Backlog").sort(bySort);
-    const html =
-      section("👀 確認待ち", review, { cls: "s-review", step: true, send: true, status: false }) +
-      section("✋ Claude が答えを待っている", blocked, { cls: "s-blocked" }) +
-      section("⚠️ 期限が近い", urgent, { cls: "s-urgent" }) +
-      section("🔥 着手中", doing, { cls: "s-doing", status: false }) +
-      section("🔺 優先度:高", high, { cls: "s-high" }) +
-      section("🤖 Claude が作業中", running, { cls: "s-run", status: false });
-    view.innerHTML = (html || `<p class="empty">今やることはありません 🎉</p>`) + footer();
+    const groups = [
+      ["👀 確認待ち", review, { cls: "s-review", step: true, send: true, status: false }],
+      ["✋ Claude が答えを待っている", blocked, { cls: "s-blocked" }],
+      ["⚠️ 期限が近い", urgent, { cls: "s-urgent" }],
+      ["🔥 着手中", doing, { cls: "s-doing", status: false }],
+      ["🔺 優先度:高", high, { cls: "s-high" }],
+      ["🤖 Claude が作業中", running, { cls: "s-run", status: false }],
+    ].filter((g) => g[1].length);
+    const kanban = ls.get("homeView", "list") === "kanban";
+    // カンバンでは区分ごとに列にする（区分は Status だけで決まらないので、ドラッグでの変更はしない）
+    const body = !groups.length
+      ? `<p class="empty">今やることはありません 🎉</p>`
+      : kanban
+        ? `<div class="kanban home">${groups.map(([title, list, opts]) => `<div class="kcol ${opts.cls}"><h2>${title}<span class="cnt">${list.length}</span></h2>
+            <div class="kbody">${list.map((it) => card(it, opts)).join("")}</div></div>`).join("")}</div>`
+        : groups.map(([title, list, opts]) => section(title, list, opts)).join("");
+    view.innerHTML = `<div class="vbar">${viewToggle(kanban)}</div>${body}${footer()}`;
+    view.querySelectorAll(".vtoggle button").forEach((b) => (b.onclick = () => {
+      ls.set("homeView", b.dataset.view);
+      renderHome();
+    }));
   }
+
+  const viewToggle = (kanban) => `<div class="vtoggle" role="group" aria-label="表示">
+      <button class="${kanban ? "" : "on"}" data-view="list">☰ リスト</button><button class="${kanban ? "on" : ""}" data-view="kanban">▥ カンバン</button>
+    </div>`;
 
   function footer() {
     return `<p class="foot">${data ? `更新 ${ago(data.at)}・Open ${data.items.length}件` : ""}</p>`;
@@ -579,9 +596,7 @@
     const kanban = q.view === "kanban";
     view.innerHTML = `
       <div class="filters">
-        <div class="vtoggle" role="group" aria-label="表示">
-          <button class="${kanban ? "" : "on"}" data-view="list">☰ リスト</button><button class="${kanban ? "on" : ""}" data-view="kanban">▥ カンバン</button>
-        </div>
+        ${viewToggle(kanban)}
         <input id="q" type="search" placeholder="検索" value="${esc(q.text || "")}">
         <div class="chips">${types.map((t) => `<button class="fchip ${t === (q.type || "") ? "on" : ""}" data-type="${esc(t)}">${t || "すべて"}</button>`).join("")}</div>
       </div>
