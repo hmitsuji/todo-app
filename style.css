@@ -323,3 +323,42 @@ section h2 { font-size: 15px; color: var(--fg); }
 @media (min-width: 1000px) and (prefers-color-scheme: dark) {
   .card:hover { box-shadow: inset 0 0 0 1px rgba(255,255,255,.14), 0 6px 18px rgba(0,0,0,.4); }
 }
+
+/* ===== カンバン（2026-12-09）: 一覧の「リスト／カンバン」切り替え。Status ごとの列を横に並べる ===== */
+.vtoggle { display: inline-flex; flex: none; background: var(--chip); border-radius: 10px; padding: 3px; margin-bottom: 8px; }
+.vtoggle button { border: 0; background: none; border-radius: 8px; padding: 5px 12px; font-size: 13px; color: var(--sub); }
+.vtoggle button.on { background: var(--card); color: var(--fg); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.kanban {
+  display: flex; gap: 10px; overflow-x: auto; align-items: flex-start;
+  scroll-snap-type: x mandatory; padding: 4px 2px 12px; margin: 0 -12px; padding-left: 12px; padding-right: 12px;
+}
+.kcol {
+  flex: 0 0 84%; scroll-snap-align: start; min-width: 0;
+  background: color-mix(in srgb, var(--chip) 55%, transparent); border-radius: 16px; padding: 4px 8px 8px;
+  transition: background .12s, box-shadow .12s;
+}
+.kcol h2 { font-size: 14px; color: var(--fg); margin: 8px 6px 6px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+.kcol .card { margin: 0 0 8px; }
+.kcol .card .step { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kcol[data-status="In Progress(Hot)"] .card { border-left-color: var(--c-urgent); }
+.kcol[data-status="In Progress"] .card { border-left-color: var(--c-doing); }
+.kcol[data-status="確認待ち"] .card { border-left-color: var(--c-review); }
+.kcol[data-status="Claude"] .card { border-left-color: var(--c-run); }
+.kcol[data-status="Backlog"] .card { opacity: .85; }
+.kcol.over { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
+.kanban .card.dragging { opacity: .4; }
+.kempty { color: var(--sub); font-size: 13px; text-align: center; margin: 10px 0; }
+.kh { text-align: center; }
+@media (min-width: 1000px) {
+  .vtoggle { margin-bottom: 0; }
+  .vtoggle button { cursor: pointer; }
+  /* 盤面を画面の高さに収め、列ごとに縦スクロール（横スクロールのバーが常に見えるように） */
+  .kanban { margin: 0; padding: 4px 0 10px; scroll-snap-type: none; align-items: stretch; height: calc(100vh - var(--toph, 64px) - 96px); min-height: 360px; }
+  #view > .kanban { max-width: none; }
+  .kcol { flex: 1 0 250px; max-width: 340px; display: flex; flex-direction: column; min-height: 0; }
+  .kbody { flex: 1; overflow-y: auto; min-height: 0; padding: 0 2px; }
+  .kh { margin: 0; }
+  #view:has(> .kanban) > .foot { display: none; }
+  .kcol .card { cursor: grab; }
+  .kcol .card:hover { transform: none; }
+}
