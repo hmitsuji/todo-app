@@ -12,7 +12,7 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
-  const VERSION = "2026-12-09.3"; // 設定画面の下に出す（新しい版になったかの確認用）
+  const VERSION = "2026-12-10.1"; // 設定画面の下に出す（新しい版になったかの確認用）
   const KBD = matchMedia("(pointer: fine)").matches; // マウス・トラックパッドの端末（MBP）。⌘+Enter の案内を出す
   // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
   const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
@@ -86,7 +86,7 @@
   async function loadMeta() {
     const d = await gql(`query { user(login: "${OWNER}") { projectV2(number: ${PROJECT_NO}) { id
       fields(first: 40) { nodes {
-        ... on ProjectV2SingleSelectField { id name options { id name } }
+        ... on ProjectV2SingleSelectField { id name options { id name color description } }
         ... on ProjectV2Field { id name dataType } } } } } }`);
     const p = d.user.projectV2;
     const f = (name) => p.fields.nodes.find((x) => x && x.name === name) || {};
@@ -120,7 +120,9 @@
       if (!c.pageInfo.hasNextPage) break;
       after = c.pageInfo.endCursor;
     }
-    const [meta, st] = await Promise.all([data && data.meta && data.meta.projectId ? data.meta : loadMeta(), loadSessions()]);
+    // カンバンの列は Project の Status の色・説明も使うので、それを持たない古い控えは読み直す
+    const metaOk = data && data.meta && data.meta.projectId && data.meta.status && (data.meta.status.options || []).every((o) => "color" in o);
+    const [meta, st] = await Promise.all([metaOk ? data.meta : loadMeta(), loadSessions()]);
     data = { items, meta, sessions: st.sessions || {}, sessionsAt: st.updatedAt || null, usage: st.usage || null, at: new Date().toISOString() };
     ls.set("cache", data);
     updateBadge();
@@ -564,18 +566,18 @@
       ["🤖 Claude が作業中", running, { cls: "s-run", status: false }],
     ].filter((g) => g[1].length);
     const kanban = ls.get("homeView", "list") === "kanban";
-    // カンバンでは区分ごとに列にする（区分は Status だけで決まらないので、ドラッグでの変更はしない）
-    const body = !groups.length
-      ? `<p class="empty">今やることはありません 🎉</p>`
-      : kanban
-        ? `<div class="kanban home">${groups.map(([title, list, opts]) => `<div class="kcol ${opts.cls}"><h2>${title}<span class="cnt">${list.length}</span></h2>
-            <div class="kbody">${list.map((it) => card(it, opts)).join("")}</div></div>`).join("")}</div>`
+    // カンバンは GitHub の Project のボードと同じ（Status の列）。リストだけがやることの区分で分ける
+    const body = kanban
+      ? kanbanHtml(items, "home")
+      : !groups.length
+        ? `<p class="empty">今やることはありません 🎉</p>`
         : groups.map(([title, list, opts]) => section(title, list, opts)).join("");
     view.innerHTML = `<div class="vbar">${viewToggle(kanban)}</div>${body}${footer()}`;
     view.querySelectorAll(".vtoggle button").forEach((b) => (b.onclick = () => {
       ls.set("homeView", b.dataset.view);
       renderHome();
     }));
+    if (kanban) bindKanban(renderHome);
   }
 
   const viewToggle = (kanban) => `<div class="vtoggle" role="group" aria-label="表示">
@@ -629,16 +631,24 @@
     };
   }
 
-  // ---- カンバン（一覧の表示の切り替え）: Status ごとの列。PC ではカードを別の列にドラッグして Status を変える ----
-  function kanbanHtml(list) {
-    const cols = STATUS_ORDER.filter((x) => x !== "Done");
-    for (const it of list) if (it.status && !cols.includes(it.status)) cols.push(it.status);
+  // ---- カンバン（ホーム・一覧の表示の切り替え）: GitHub の Project のボードと同じ構成 ----
+  // 列は Project の Status の選択肢（名前・並び・色・説明）そのまま。Status のないものは先頭の「No Status」に。
+  // PC ではカードを別の列にドラッグして Status を変える（Done へは動かさない。完了は詳細の「完了」で）
+  const GH_COLORS = ["GRAY", "BLUE", "GREEN", "YELLOW", "ORANGE", "RED", "PINK", "PURPLE"];
+  function kanbanHtml(list, kind = "") {
+    const opts = (data.meta && data.meta.status && data.meta.status.options) || STATUS_ORDER.map((name) => ({ name, color: "GRAY" }));
+    const cols = [{ name: "", label: "No Status", color: "GRAY", description: "Status が入っていないもの" }, ...opts];
+    for (const it of list) if (it.status && !cols.some((c) => c.name === it.status)) cols.push({ name: it.status, color: "GRAY" });
     const by = {};
-    for (const it of list) (by[it.status || "Todo"] = by[it.status || "Todo"] || []).push(it);
-    return `<div class="kanban">${cols.map((c) => {
-      const g = (by[c] || []).sort(c === "確認待ち" ? byFresh : bySort);
-      return `<div class="kcol" data-status="${esc(c)}"><h2>${esc(STATUS_LABEL[c] || c)}<span class="cnt">${g.length}</span></h2>
-        <div class="kbody">${g.map((it) => card(it, { status: false })).join("") || `<p class="kempty">なし</p>`}</div></div>`;
+    for (const it of list) (by[it.status || ""] = by[it.status || ""] || []).push(it);
+    return `<div class="kanban${kind ? ` ${kind}` : ""}">${cols.filter((c) => c.name || by[""]).map((c) => {
+      const g = (by[c.name] || []).sort(c.name === "確認待ち" ? byFresh : bySort);
+      const col = GH_COLORS.includes(c.color) ? c.color : "GRAY";
+      const review = c.name === "確認待ち";
+      return `<div class="kcol" data-status="${esc(c.name)}" style="--kc: var(--gh-${col})">
+        <h2><span class="kdot"></span><span class="kname">${esc(c.label || c.name)}</span><span class="cnt">${g.length}</span></h2>
+        ${c.description ? `<p class="kdesc" title="${esc(c.description)}">${esc(c.description)}</p>` : ""}
+        <div class="kbody">${g.map((it) => card(it, { status: false, step: review, send: review })).join("") || `<p class="kempty">${c.name === "Done" ? "完了は To Do の詳細から" : "なし"}</p>`}</div></div>`;
     }).join("")}</div>${KBD ? `<p class="hint kh">カードを別の列にドラッグすると Status を変えられます</p>` : ""}`;
   }
 
@@ -674,14 +684,16 @@
         const it = data.items.find((x) => x.n === dragN);
         const to = col.dataset.status;
         dragN = null;
-        if (!it || (it.status || "Todo") === to) return;
+        if (!it || (it.status || "") === to) return;
+        if (to === "Done") return toast("完了は To Do の詳細の「完了」からにしてください（送信や後片付けも一緒に行うため）", true);
         const from = it.status;
-        it.status = to; // 先に動かして見せ、失敗したら戻す
+        it.status = to || null; // 先に動かして見せ、失敗したら戻す
         redraw();
         try {
-          await setStatus(it, to);
+          if (to) await setStatus(it, to);
+          else await setField(it, data.meta.status, "singleSelectOptionId", null);
           ls.set("cache", data);
-          toast(`#${it.n} を「${STATUS_LABEL[to] || to}」に`);
+          toast(`#${it.n} を「${to || "No Status"}」に`);
         } catch (err) {
           it.status = from;
           redraw();
