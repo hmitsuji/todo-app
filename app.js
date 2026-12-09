@@ -12,7 +12,7 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
-  const VERSION = "2026-12-09.1"; // 設定画面の下に出す（新しい版になったかの確認用）
+  const VERSION = "2026-12-09.2"; // 設定画面の下に出す（新しい版になったかの確認用）
   const KBD = matchMedia("(pointer: fine)").matches; // マウス・トラックパッドの端末（MBP）。⌘+Enter の案内を出す
   // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
   const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
@@ -576,12 +576,16 @@
     const groups = {};
     for (const it of list) (groups[typeOf(it)] = groups[typeOf(it)] || []).push(it);
     const order = [...TYPES, "未整理"].filter((t) => groups[t]);
+    const kanban = q.view === "kanban";
     view.innerHTML = `
       <div class="filters">
+        <div class="vtoggle" role="group" aria-label="表示">
+          <button class="${kanban ? "" : "on"}" data-view="list">☰ リスト</button><button class="${kanban ? "on" : ""}" data-view="kanban">▥ カンバン</button>
+        </div>
         <input id="q" type="search" placeholder="検索" value="${esc(q.text || "")}">
         <div class="chips">${types.map((t) => `<button class="fchip ${t === (q.type || "") ? "on" : ""}" data-type="${esc(t)}">${t || "すべて"}</button>`).join("")}</div>
       </div>
-      ${order.map((t) => {
+      ${kanban ? kanbanHtml(list) : order.map((t) => {
         const g = groups[t].sort(bySort);
         const back = g.filter((it) => it.status === "Backlog" || prioOf(it) === "優先度:低");
         const main = g.filter((it) => !back.includes(it));
@@ -589,6 +593,8 @@
           ${back.length ? `<details class="more"><summary>後回し・優先度:低 ${back.length}件</summary><div class="dgrid">${back.map((it) => card(it)).join("")}</div></details>` : ""}</section>`;
       }).join("") || `<p class="empty">該当なし</p>`}
       ${footer()}`;
+    view.querySelectorAll(".vtoggle button").forEach((b) => (b.onclick = () => save({ view: b.dataset.view })));
+    if (kanban) bindKanban(() => renderAll(ls.get("filter", q)));
     const save = (patch) => {
       const nq = { ...q, ...patch };
       ls.set("filter", nq);
@@ -606,6 +612,68 @@
         ni.setSelectionRange(pos, pos);
       }, 250);
     };
+  }
+
+  // ---- カンバン（一覧の表示の切り替え）: Status ごとの列。PC ではカードを別の列にドラッグして Status を変える ----
+  function kanbanHtml(list) {
+    const cols = STATUS_ORDER.filter((x) => x !== "Done");
+    for (const it of list) if (it.status && !cols.includes(it.status)) cols.push(it.status);
+    const by = {};
+    for (const it of list) (by[it.status || "Todo"] = by[it.status || "Todo"] || []).push(it);
+    return `<div class="kanban">${cols.map((c) => {
+      const g = (by[c] || []).sort(c === "確認待ち" ? byFresh : bySort);
+      return `<div class="kcol" data-status="${esc(c)}"><h2>${esc(STATUS_LABEL[c] || c)}<span class="cnt">${g.length}</span></h2>
+        <div class="kbody">${g.map((it) => card(it, { status: false })).join("") || `<p class="kempty">なし</p>`}</div></div>`;
+    }).join("")}</div>${KBD ? `<p class="hint kh">カードを別の列にドラッグすると Status を変えられます</p>` : ""}`;
+  }
+
+  function bindKanban(redraw) {
+    let dragN = null;
+    view.querySelectorAll(".kanban .card").forEach((a) => {
+      a.draggable = true;
+      a.addEventListener("dragstart", (e) => {
+        dragN = parseInt(a.getAttribute("href").slice(4), 10);
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", `#${dragN}`);
+        a.classList.add("dragging");
+      });
+      a.addEventListener("dragend", () => {
+        a.classList.remove("dragging");
+        view.querySelectorAll(".kcol.over").forEach((c) => c.classList.remove("over"));
+      });
+    });
+    view.querySelectorAll(".kcol").forEach((col) => {
+      col.addEventListener("dragover", (e) => {
+        if (dragN === null) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        col.classList.add("over");
+      });
+      col.addEventListener("dragleave", (e) => {
+        if (!col.contains(e.relatedTarget)) col.classList.remove("over");
+      });
+      col.addEventListener("drop", async (e) => {
+        if (dragN === null) return;
+        e.preventDefault();
+        col.classList.remove("over");
+        const it = data.items.find((x) => x.n === dragN);
+        const to = col.dataset.status;
+        dragN = null;
+        if (!it || (it.status || "Todo") === to) return;
+        const from = it.status;
+        it.status = to; // 先に動かして見せ、失敗したら戻す
+        redraw();
+        try {
+          await setStatus(it, to);
+          ls.set("cache", data);
+          toast(`#${it.n} を「${STATUS_LABEL[to] || to}」に`);
+        } catch (err) {
+          it.status = from;
+          redraw();
+          toast(err.message, true);
+        }
+      });
+    });
   }
 
   function commentHtml(c) {
