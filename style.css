@@ -340,11 +340,22 @@ section h2 { font-size: 15px; color: var(--fg); }
 .kcol h2 { font-size: 14px; color: var(--fg); margin: 8px 6px 6px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
 .kcol .card { margin: 0 0 8px; }
 .kcol .card .step { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.kcol[data-status="In Progress(Hot)"] .card { border-left-color: var(--c-urgent); }
-.kcol[data-status="In Progress"] .card { border-left-color: var(--c-doing); }
-.kcol[data-status="確認待ち"] .card { border-left-color: var(--c-review); }
-.kcol[data-status="Claude"] .card { border-left-color: var(--c-run); }
-.kcol[data-status="Backlog"] .card { opacity: .85; }
+/* 列の色は Project の Status の色（GitHub の配色）。見出しの丸とカードの色帯に使う */
+:root {
+  --gh-GRAY: #59636e; --gh-BLUE: #0969da; --gh-GREEN: #1a7f37; --gh-YELLOW: #9a6700;
+  --gh-ORANGE: #bc4c00; --gh-RED: #d1242f; --gh-PINK: #bf3989; --gh-PURPLE: #8250df;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --gh-GRAY: #9198a1; --gh-BLUE: #4493f8; --gh-GREEN: #3fb950; --gh-YELLOW: #d29922;
+    --gh-ORANGE: #db6d28; --gh-RED: #f85149; --gh-PINK: #db61a2; --gh-PURPLE: #ab7df8;
+  }
+}
+.kcol .card:not(.fresh) { border-left-color: var(--kc, var(--line)); }
+.kcol h2 .kdot { flex: none; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--kc); background: color-mix(in srgb, var(--kc) 22%, transparent); }
+.kcol h2 .kname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kcol h2 .cnt { margin-left: 0; }
+.kdesc { margin: -2px 6px 8px; font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kcol.over { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 0 0 0 2px var(--accent); }
 .kanban .card.dragging { opacity: .4; }
 .kempty { color: var(--sub); font-size: 13px; text-align: center; margin: 10px 0; }
@@ -363,7 +374,7 @@ section h2 { font-size: 15px; color: var(--fg); }
   .kcol .card:hover { transform: none; }
 }
 
-/* やることのカンバン（2026-12-09）: 区分ごとの列。色帯は区分の色（.s-review など）をそのまま使う */
+/* ホームのカンバン（2026-12-09）: 一覧と同じ Status の列（GitHub の Project のボードと同じ構成） */
 .vbar { padding: 2px 0 4px; }
 .kanban.home .kcol .card .step { -webkit-line-clamp: 3; }
 @media (min-width: 1000px) {
