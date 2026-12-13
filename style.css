@@ -419,8 +419,8 @@ body.game .logo { background: #fff; color: var(--mint2); }
 /* ナビゲーター（ホームのファーストビュー）: キャラクターを大きく真ん中に、下にノベルゲーム風のセリフ枠 */
 body.game #navi:not([hidden]) {
   display: block; position: relative; cursor: pointer; user-select: none;
-  height: calc(100svh - var(--toph, 110px) - 64px - env(safe-area-inset-bottom) - 44px); min-height: 440px; max-height: 900px;
-  margin: -10px -12px 10px; overflow: hidden;
+  height: calc(100svh - var(--toph, 110px) - 64px - env(safe-area-inset-bottom)); min-height: 440px;
+  margin: -10px -12px -24px; overflow: hidden;
   background:
     radial-gradient(ellipse 60% 48% at 50% 42%, color-mix(in srgb, var(--card) 85%, transparent), transparent 70%),
     radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--mint) 70%, transparent), transparent 40%),
@@ -449,7 +449,9 @@ body.game #navi:not([hidden]) {
 #navi .bubble .next { display: block; text-align: right; font-size: 11px; color: var(--sub); margin-top: 2px; }
 #navi .bubble .next::after { content: " ▼"; display: inline-block; animation: nudge 1s ease-in-out infinite; }
 @keyframes nudge { 50% { transform: translateY(3px); } }
-#navi .scroll { position: absolute; top: 10px; right: 12px; z-index: 1; font-size: 11.5px; color: var(--sub); background: color-mix(in srgb, var(--card) 80%, transparent); padding: 3px 10px; border-radius: 999px; }
+#navi .scroll { position: absolute; top: 12px; right: 12px; z-index: 1; font-size: 13px; font-weight: 700; color: var(--mint2); background: color-mix(in srgb, var(--card) 88%, transparent); border: 1.5px solid var(--mint); padding: 5px 14px; border-radius: 999px; box-shadow: var(--shadow); }
+/* 若葉の見た目にはホーム（ミツバ）が無いので、タブも出さない */
+body:not(.game) #tabs a[data-tab="home"] { display: none; }
 
 /* 見出し */
 body.game section h2 { color: var(--fg); font-weight: 800; }
@@ -524,7 +526,7 @@ body.game #toast.err { background: var(--bad); color: #fff; }
   body.game #tabs { background: transparent; box-shadow: none; border-right: 1px solid var(--line); }
   body.game #tabs a:hover { background: var(--chip); }
   body.game #tabs a.on { background: var(--mint); color: #1f6b58; }
-  body.game #navi:not([hidden]) { height: calc(100vh - var(--toph, 110px) - 70px); margin: -16px -32px 12px; max-width: none; }
+  body.game #navi:not([hidden]) { height: calc(100vh - var(--toph, 110px)); margin: -16px -32px -40px; max-width: none; }
   #navi .chara { object-fit: contain; object-position: center top; }
   #navi .bubble { left: 50%; right: auto; width: min(760px, calc(100% - 40px)); transform: translateX(-50%); bottom: 20px; font-size: 16px; }
   body.game #view > section > h2 { margin-bottom: 0; }
