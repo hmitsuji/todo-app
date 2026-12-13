@@ -12,7 +12,7 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
-  const VERSION = "2026-12-10.1"; // 設定画面の下に出す（新しい版になったかの確認用）
+  const VERSION = "2026-12-14.1"; // 設定画面の下に出す（新しい版になったかの確認用）
   const KBD = matchMedia("(pointer: fine)").matches; // マウス・トラックパッドの端末（MBP）。⌘+Enter の案内を出す
   // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
   const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
@@ -122,12 +122,25 @@
     }
     // カンバンの列は Project の Status の色・説明も使うので、それを持たない古い控えは読み直す
     const metaOk = data && data.meta && data.meta.projectId && data.meta.status && (data.meta.status.options || []).every((o) => "color" in o);
-    const [meta, st] = await Promise.all([metaOk ? data.meta : loadMeta(), loadSessions()]);
-    data = { items, meta, sessions: st.sessions || {}, sessionsAt: st.updatedAt || null, usage: st.usage || null, at: new Date().toISOString() };
+    const [meta, st, stats] = await Promise.all([metaOk ? data.meta : loadMeta(), loadSessions(), loadStats()]);
+    data = { items, meta, sessions: st.sessions || {}, sessionsAt: st.updatedAt || null, usage: st.usage || null, stats, at: new Date().toISOString() };
     ls.set("cache", data);
     updateBadge();
     renderUsage();
     return data;
+  }
+
+  // ミツバのセリフ（今日は何件クリアしたか）用: 今日 completed で閉じた数。やめたもの（not planned）は数えない
+  async function loadStats() {
+    const t = new Date();
+    const day = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+    try {
+      const d = await gql(`query($q: String!) { today: search(type: ISSUE, query: $q, first: 0) { issueCount } }`,
+        { q: `repo:${OWNER}/${REPO} is:issue is:closed reason:completed closed:>=${day}` });
+      return { today: d.today.issueCount, day };
+    } catch (e) {
+      return (data && data.stats) || null;
+    }
   }
 
   async function loadIssue(n) {
@@ -533,12 +546,87 @@
     ].join("");
     const step = opts.step ? lastStep(it) : "";
     return `<a class="card${fresh ? " fresh" : ""}" href="#/i/${it.n}">
+      ${fresh ? `<span class="newst" aria-hidden="true">NEW!</span>` : ""}
       ${fresh ? `<div class="news"><span class="dot"></span>${newsLine(it)}</div>` : ""}
       <div class="ttl"><span class="num">#${it.n}</span> ${esc(it.title)}</div>
       <div class="meta">${chips}</div>
       ${step ? `<div class="step">→ ${esc(step)}</div>` : ""}
       ${opts.send && canSend(it) ? `<div class="hint">📤 送れる下書きあり</div>` : ""}
     </a>`;
+  }
+
+  // ---- ゲーム表示: ナビゲーター（ミツバ）・クリアの演出 ----------------
+  const GAME = () => ls.get("theme", "game") === "game";
+  // 今日の完了の数（ミツバのセリフ用）。「完了」を押してから Air が閉じるまでの分を先に足しておく
+  function clears() {
+    const st = data && data.stats;
+    if (!st) return null;
+    const bonus = ls.get("clearBonus", { day: "", n: 0 });
+    const extra = bonus.day === st.day ? Math.max(0, bonus.n - st.today) : 0;
+    return { today: st.today + extra };
+  }
+  // ナビゲーター「ミツバ」: ホームの上で、今の状況をひとこと話す。押すと次のセリフ
+  const NAVI = "ミツバ";
+  const charaSrc = (face) => `chara/${face}.webp`;
+  function naviLines(items) {
+    const L = clears() || { today: 0 };
+    const over = items.filter((it) => daysTo(it.due) !== null && daysTo(it.due) < 0).sort((a, b) => (a.due < b.due ? -1 : 1));
+    const todayDue = items.filter((it) => daysTo(it.due) === 0);
+    const review = items.filter((it) => it.status === "確認待ち");
+    const fresh = items.filter(isNew);
+    const blocked = items.filter((it) => data.sessions[it.n] && data.sessions[it.n].blocked);
+    const h = new Date().getHours();
+    const hello = h < 5 ? "夜ふかしですね…！無理しないでくださいね" : h < 11 ? "おはようございます！今日もいっしょにがんばりましょう" : h < 18 ? "おつかれさまです！" : "今日もおつかれさまです。";
+    const t = (it) => `「#${it.n} ${esc(it.title.length > 22 ? it.title.slice(0, 21) + "…" : it.title)}」`;
+    const out = [];
+    if (L.today >= 3) out.push(["joy", `今日はもう <b>${L.today}件</b> クリアしてます！すごいです〜！`]);
+    if (over.length) out.push(["worry", `期限切れが <b>${over.length}件</b> あります…。いちばん前のは ${t(over[0])} です。いっしょに片付けましょう？`]);
+    if (todayDue.length) out.push(["normal", `今日が期限なのは <b>${todayDue.length}件</b>。まずは ${t(todayDue[0])} からどうですか？`]);
+    if (fresh.length) out.push(["normal", `新しい動きが <b>${fresh.length}件</b> ありますよ。カードの「NEW!」が目印です！`]);
+    if (blocked.length) out.push(["worry", `Claude さんが答えを待ってます（<b>${blocked.length}件</b>）。${t(blocked[0])} を見てあげてください`]);
+    if (review.length) out.push(["normal", `確認待ちが <b>${review.length}件</b>。下書きはできてるので、見て送るだけです！`]);
+    if (!out.length) out.push(["joy", "やることは片付いてます！ゆっくり休んでくださいね"]);
+    out.unshift([out[0][0] === "worry" ? "normal" : out[0][0], hello]);
+    return out;
+  }
+  function naviHtml(items) {
+    if (!GAME()) return "";
+    const lines = naviLines(items);
+    let i = Math.min(1, lines.length - 1); // あいさつの次の、いちばん大事なひとことから
+    const draw = (swap) => `<img class="chara${swap ? " swap" : ""}" src="${charaSrc(lines[i][0])}" alt="${NAVI}"><span class="scroll">↓ 下にやること</span>
+      <div class="bubble"><span class="who">${NAVI}</span>${lines[i][1]}${lines.length > 1 ? `<span class="next">タップで次へ（${i + 1}/${lines.length}）</span>` : ""}</div>`;
+    // 表情の画像を先に読んでおく（切り替えでちらつかないように）
+    for (const f of new Set(lines.map((l) => l[0]))) new Image().src = charaSrc(f);
+    setTimeout(() => {
+      const el = $("#navi");
+      if (!el) return;
+      el.onclick = () => {
+        const prev = lines[i][0];
+        i = (i + 1) % lines.length;
+        el.innerHTML = draw(lines[i][0] !== prev);
+      };
+    });
+    return `<div id="navi" role="button" aria-label="${NAVI}のひとこと（押すと次へ）">${draw()}</div>`;
+  }
+  function celebrate(it) {
+    if (!GAME()) return;
+    const st = data && data.stats;
+    if (st) {
+      const b = ls.get("clearBonus", { day: "", n: 0 });
+      ls.set("clearBonus", { day: st.day, n: (b.day === st.day ? Math.max(b.n, st.today) : st.today) + 1 });
+    }
+    const ov = document.createElement("div");
+    ov.className = "clear";
+    const bits = Array.from({ length: 28 }, (_, i) => `<i style="--x:${Math.random() * 100}vw;--d:${(Math.random() * 0.6).toFixed(2)}s;--h:${(i * 47) % 360}"></i>`).join("");
+    ov.innerHTML = `${bits}<div class="cbox"><img src="${charaSrc("joy")}" alt=""><div class="ctitle">QUEST CLEAR!</div>
+      <div class="csay">${NAVI}「${["おつかれさまです！", "やりましたね！", "さすがです〜！", "その調子です！"][Math.floor(Math.random() * 4)]}」</div><div class="cname">#${it.n} ${esc(it.title)}</div><div class="chint">タップで閉じる（Air が3分以内に閉じます）</div></div>`;
+    ov.onclick = () => ov.remove();
+    document.body.appendChild(ov);
+    setTimeout(() => ov.remove(), 3800);
+  }
+  function applyTheme() {
+    document.body.classList.toggle("game", GAME());
+    document.querySelector('meta[name="theme-color"]').content = GAME() ? "#6fcdb3" : "#0f8a73";
   }
 
   function section(title, list, opts = {}) {
@@ -572,7 +660,7 @@
       : !groups.length
         ? `<p class="empty">今やることはありません 🎉</p>`
         : groups.map(([title, list, opts]) => section(title, list, opts)).join("");
-    view.innerHTML = `<div class="vbar">${viewToggle(kanban)}</div>${body}${footer()}`;
+    view.innerHTML = `${naviHtml(items)}<div class="vbar">${viewToggle(kanban)}</div>${body}${footer()}`;
     view.querySelectorAll(".vtoggle button").forEach((b) => (b.onclick = () => {
       ls.set("homeView", b.dataset.view);
       renderHome();
@@ -830,7 +918,10 @@
         $("#claude").click();
       }
     });
-    twoTap($("#done"), "もう一度押すと完了", () => run($("#done"), () => postComment(it.n, "/完了"), "完了にします（3分以内）"));
+    twoTap($("#done"), "もう一度押すと完了", () => run($("#done"), async () => {
+      await postComment(it.n, "/完了");
+      celebrate(it);
+    }, "完了にします（3分以内）"));
     twoTap($("#drop"), "もう一度押すと取りやめ", () => run($("#drop"), () => postComment(it.n, "/やめ"), "取りやめにします（3分以内）"));
     $("#status").onchange = (e) => run(e.target, () => setStatus(it, e.target.value), `Status を ${e.target.value} にしました`);
     $("#due").onchange = (e) => run(e.target, () => setField(it, data.meta.due, "date", e.target.value), e.target.value ? "期限を変えました" : "期限を消しました");
@@ -896,6 +987,10 @@
         <button class="big claude" id="save">保存</button>
         ${token ? `<button id="logout">この端末からトークンを消す</button>` : ""}
         <p class="hint">ホーム画面に追加すると、アプリとして開けます（Safari の共有ボタン →「ホーム画面に追加」）。</p>
+        <h2>見た目</h2>
+        <div class="vtoggle theme" role="group" aria-label="見た目">
+          <button class="${GAME() ? "on" : ""}" data-theme="game">🎮 ゲーム</button><button class="${GAME() ? "" : "on"}" data-theme="plain">🌿 若葉（前の見た目）</button>
+        </div>
         ${token && !first ? `<h2>通知</h2>
         <p class="hint">確認待ちになったとき・Claude が答えを待っているとき・返信が来たとき・送信したとき・朝のまとめ（8:30）に届きます。</p>
         <div id="push"><p class="hint">確認中…</p></div>` : ""}
@@ -919,6 +1014,11 @@
         toast(e.message, true);
       }
     };
+    view.querySelectorAll(".theme button").forEach((b) => (b.onclick = () => {
+      ls.set("theme", b.dataset.theme);
+      applyTheme();
+      renderSettings(first);
+    }));
     const pushBox = $("#push");
     if (pushBox) {
       const draw = async () => {
@@ -1020,6 +1120,7 @@
       }
     });
   }
+  applyTheme();
   render();
   renderUsage();
   refresh(true);

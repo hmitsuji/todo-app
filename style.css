@@ -382,3 +382,152 @@ section h2 { font-size: 15px; color: var(--fg); }
   .kanban.home { height: calc(100vh - var(--toph, 64px) - 84px); }
   .kanban.home .kcol { max-width: 380px; }
 }
+
+/* ===== ゲーム表示（2026-12-13）: ソシャゲのホーム画面風。ナビゲーターのキャラクターが話しかける =====
+   目にやさしいパステル（クリーム地・ミント・淡いピンク）。設定の「見た目」で若葉に戻せる */
+#navi { display: none; }
+body.game {
+  --bg: #fbf7f0; --fg: #3b3346; --sub: #8a8197; --card: #fff; --line: #eee4dc; --chip: #f3eef7;
+  --accent: #3fb59a; --ok: #3fb59a; --warn: #e8a23a; --bad: #e86a7f;
+  --mint: #bfeadb; --mint2: #3fb59a; --pink: #ffd6e2; --pink2: #ef7f9f; --lav: #e6defa; --lav2: #9a86d9; --cream: #fff6dd; --gold: #e6b546;
+  --shadow: 0 2px 0 #eadfd3, 0 6px 16px rgba(120, 90, 70, .08);
+  font-family: "Hiragino Maru Gothic ProN", "M PLUS Rounded 1c", ui-rounded, -apple-system, sans-serif;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(191, 234, 219, .55), transparent 32%),
+    radial-gradient(circle at 92% 30%, rgba(255, 214, 226, .5), transparent 30%),
+    var(--bg);
+  background-attachment: fixed;
+}
+html:has(body.game) { background: #fbf7f0; }
+@media (prefers-color-scheme: dark) {
+  body.game {
+    --bg: #2a2733; --fg: #efeaf5; --sub: #b4abc2; --card: #36323f; --line: #4a4556; --chip: #423d4d;
+    --mint: #2f5a4f; --pink: #5a3a46; --lav: #403a5a; --cream: #4a4232;
+    --shadow: 0 2px 0 #1f1c26, 0 6px 16px rgba(0, 0, 0, .25);
+    background: radial-gradient(circle at 12% 8%, rgba(63, 181, 154, .16), transparent 35%), radial-gradient(circle at 92% 30%, rgba(239, 127, 159, .14), transparent 30%), var(--bg);
+  }
+  html:has(body.game) { background: #2a2733; }
+}
+body.game a { color: var(--mint2); }
+body.game .card, body.game a.card { color: var(--fg); }
+
+/* ヘッダー: ミントの帯 */
+body.game #top { background: linear-gradient(135deg, #7fd6bd, #5cc3a8); color: #fff; border: 0; box-shadow: 0 2px 0 rgba(0, 0, 0, .06); }
+body.game #top h1 { font-weight: 800; letter-spacing: .03em; }
+body.game .logo { background: #fff; color: var(--mint2); }
+
+/* ナビゲーター（ホームのファーストビュー）: キャラクターを大きく真ん中に、下にノベルゲーム風のセリフ枠 */
+body.game #navi:not([hidden]) {
+  display: block; position: relative; cursor: pointer; user-select: none;
+  height: calc(100svh - var(--toph, 110px) - 64px - env(safe-area-inset-bottom) - 44px); min-height: 440px; max-height: 900px;
+  margin: -10px -12px 10px; overflow: hidden;
+  background:
+    radial-gradient(ellipse 60% 48% at 50% 42%, color-mix(in srgb, var(--card) 85%, transparent), transparent 70%),
+    radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--mint) 70%, transparent), transparent 40%),
+    radial-gradient(circle at 82% 60%, color-mix(in srgb, var(--pink) 70%, transparent), transparent 40%);
+}
+#navi .chara {
+  position: absolute; left: 0; right: 0; bottom: 0; margin: 0 auto; height: 100%; width: 100%;
+  object-fit: cover; object-position: center top; /* スマホ: 高さいっぱいに、頭の上から合わせる（上に余白を作らない） */
+  filter: drop-shadow(0 6px 14px rgba(120, 90, 70, .16));
+  animation: breathe 3.6s ease-in-out infinite; transform-origin: center bottom;
+}
+@keyframes breathe { 50% { transform: translateY(-3px) scale(1.006); } }
+#navi .chara.swap { animation: hop .35s ease-out; }
+@keyframes hop { 40% { transform: translateY(-10px); } }
+#navi .bubble {
+  position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 1;
+  padding: 18px 16px 10px; min-height: 96px; font-size: 15px; line-height: 1.65;
+  background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  border: 2px solid var(--mint); border-radius: 18px; box-shadow: var(--shadow);
+}
+#navi .bubble .who {
+  position: absolute; top: -13px; left: 14px; padding: 2px 14px; border-radius: 999px;
+  background: var(--mint2); color: #fff; font-size: 12.5px; font-weight: 800; letter-spacing: .08em;
+}
+#navi .bubble b { color: var(--pink2); }
+#navi .bubble .next { display: block; text-align: right; font-size: 11px; color: var(--sub); margin-top: 2px; }
+#navi .bubble .next::after { content: " ▼"; display: inline-block; animation: nudge 1s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: translateY(3px); } }
+#navi .scroll { position: absolute; top: 10px; right: 12px; z-index: 1; font-size: 11.5px; color: var(--sub); background: color-mix(in srgb, var(--card) 80%, transparent); padding: 3px 10px; border-radius: 999px; }
+
+/* 見出し */
+body.game section h2 { color: var(--fg); font-weight: 800; }
+body.game #view > section > h2 { padding: 5px 14px; margin: 16px 0 8px; font-size: 15px; background: var(--card); border-radius: 999px; box-shadow: var(--shadow); width: fit-content; }
+body.game .cnt { background: var(--pink2); color: #fff; font-weight: 800; }
+
+/* カード: 白くて丸い。区分の色帯は残す */
+body.game .card { position: relative; border: 0; border-left: 6px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); background: var(--card); }
+body.game .s-review .card { border-left-color: var(--mint2); }
+body.game .s-urgent .card { border-left-color: var(--bad); }
+body.game .s-doing .card { border-left-color: var(--warn); }
+body.game .card .ttl { font-weight: 700; }
+body.game .num { color: var(--mint2); font-weight: 800; }
+body.game .chip, body.game .due { background: var(--chip); color: var(--sub); }
+body.game .chip.p0, body.game .due.today, body.game .due.over { background: var(--pink); color: #c2456a; }
+body.game .chip.p1, body.game .chip.warn, body.game .due.soon { background: var(--cream); color: #a8701a; }
+body.game .chip.pend { background: var(--lav); color: #6b58b5; }
+@media (prefers-color-scheme: dark) {
+  body.game .chip.p0, body.game .due.today, body.game .due.over { color: #ffc2d3; }
+  body.game .chip.p1, body.game .chip.warn, body.game .due.soon { color: #ffdc9a; }
+  body.game .chip.pend { color: #d4c8ff; }
+}
+.newst { display: none; }
+body.game .card.fresh { background: var(--card); border-left-color: var(--pink2); box-shadow: 0 0 0 2px var(--pink), var(--shadow); }
+body.game .newst { display: block; position: absolute; top: -8px; right: 12px; font: 800 11px/1 ui-rounded, sans-serif; padding: 4px 8px; border-radius: 999px; color: #fff; background: var(--pink2); }
+body.game .news, body.game .news .when { color: var(--pink2); }
+body.game .news .dot { background: var(--pink2); box-shadow: 0 0 0 3px var(--pink); }
+
+/* ボタン: ぷっくり */
+body.game button { border-radius: 14px; border: 1.5px solid var(--line); background: var(--card); box-shadow: 0 2px 0 var(--line); }
+body.game button:active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+body.game button.big { border: 0; font-weight: 800; letter-spacing: .03em; }
+body.game button.claude { background: linear-gradient(180deg, #8ddcc6, #4fbfa3); color: #fff; box-shadow: 0 3px 0 #3a9a82; }
+body.game button.send { background: linear-gradient(180deg, #ffadc5, #ef7f9f); color: #fff; box-shadow: 0 3px 0 #c95f7e; }
+body.game #done { background: linear-gradient(180deg, #ffadc5, #ef7f9f); border: 0; color: #fff; font-weight: 800; box-shadow: 0 3px 0 #c95f7e; }
+body.game button.armed { background: var(--bad) !important; color: #fff !important; }
+body.game .fchip { box-shadow: none; }
+body.game .fchip.on, body.game .vtoggle button.on { background: var(--mint2); color: #fff; border-color: var(--mint2); box-shadow: none; }
+body.game .vtoggle { background: var(--chip); }
+body.game .vtoggle button { border: 0; box-shadow: none; background: none; }
+body.game .filters { background: transparent; }
+
+/* 下のタブ */
+body.game #tabs { background: color-mix(in srgb, var(--card) 94%, transparent); border-top: 0; box-shadow: 0 -2px 12px rgba(120, 90, 70, .08); }
+body.game #tabs a.on { color: var(--mint2); }
+
+/* 詳細 */
+body.game .prep .md, body.game .body .md, body.game .cm { border: 0; box-shadow: var(--shadow); border-radius: 16px; }
+body.game .prep .md { box-shadow: 0 0 0 2px var(--mint), var(--shadow); }
+body.game .session { background: var(--mint); color: #1f6b58; }
+body.game .session.blocked { background: var(--cream); color: #8a5a12; }
+@media (prefers-color-scheme: dark) { body.game .session { color: #c9f5e8; } body.game .session.blocked { color: #ffe2a8; } }
+body.game .kcol { background: color-mix(in srgb, var(--chip) 60%, transparent); }
+body.game #toast { background: var(--fg); color: var(--bg); border-radius: 999px; }
+body.game #toast.err { background: var(--bad); color: #fff; }
+
+/* QUEST CLEAR! の演出（キャラクターが喜ぶ） */
+.clear { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(251, 247, 240, .9); animation: fadein .2s; overflow: hidden; }
+@media (prefers-color-scheme: dark) { .clear { background: rgba(42, 39, 51, .92); } }
+.clear > i { position: absolute; top: -20px; left: var(--x); width: 9px; height: 12px; border-radius: 3px; background: hsl(var(--h) 80% 78%); animation: fall 2.6s var(--d) ease-in forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+@keyframes fadein { from { opacity: 0; } }
+.cbox { text-align: center; padding: 0 20px; animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); }
+.cbox img { width: 190px; height: 250px; object-fit: contain; object-position: bottom; display: block; margin: 0 auto -4px; }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } }
+.ctitle { font: 900 36px/1.1 ui-rounded, "Hiragino Maru Gothic ProN", sans-serif; color: #ef7f9f; letter-spacing: .04em; text-shadow: 0 3px 0 #ffd6e2; }
+.csay { display: inline-block; margin-top: 10px; padding: 8px 16px; border-radius: 16px; background: #fff; border: 2px solid #bfeadb; color: #3b3346; font-weight: 700; }
+.cname { color: #8a8197; margin-top: 8px; font-size: 13px; }
+.chint { color: #a99fb5; font-size: 11.5px; margin-top: 10px; }
+
+@media (min-width: 1000px) {
+  body.game #tabs { background: transparent; box-shadow: none; border-right: 1px solid var(--line); }
+  body.game #tabs a:hover { background: var(--chip); }
+  body.game #tabs a.on { background: var(--mint); color: #1f6b58; }
+  body.game #navi:not([hidden]) { height: calc(100vh - var(--toph, 110px) - 70px); margin: -16px -32px 12px; max-width: none; }
+  #navi .chara { object-fit: contain; object-position: center top; }
+  #navi .bubble { left: 50%; right: auto; width: min(760px, calc(100% - 40px)); transform: translateX(-50%); bottom: 20px; font-size: 16px; }
+  body.game #view > section > h2 { margin-bottom: 0; }
+  body.game .card:hover { transform: translateY(-2px); }
+}
+@media (prefers-reduced-motion: reduce) { #navi .chara, #navi .bubble .next::after { animation: none; } }
