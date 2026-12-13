@@ -12,7 +12,7 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
-  const VERSION = "2026-12-14.1"; // 設定画面の下に出す（新しい版になったかの確認用）
+  const VERSION = "2026-12-14.2"; // 設定画面の下に出す（新しい版になったかの確認用）
   const KBD = matchMedia("(pointer: fine)").matches; // マウス・トラックパッドの端末（MBP）。⌘+Enter の案内を出す
   // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
   const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
@@ -590,17 +590,17 @@
     return out;
   }
   function naviHtml(items) {
-    if (!GAME()) return "";
     const lines = naviLines(items);
     let i = Math.min(1, lines.length - 1); // あいさつの次の、いちばん大事なひとことから
-    const draw = (swap) => `<img class="chara${swap ? " swap" : ""}" src="${charaSrc(lines[i][0])}" alt="${NAVI}"><span class="scroll">↓ 下にやること</span>
+    const draw = (swap) => `<img class="chara${swap ? " swap" : ""}" src="${charaSrc(lines[i][0])}" alt="${NAVI}"><a class="scroll" href="#/todo">やることを見る ›</a>
       <div class="bubble"><span class="who">${NAVI}</span>${lines[i][1]}${lines.length > 1 ? `<span class="next">タップで次へ（${i + 1}/${lines.length}）</span>` : ""}</div>`;
     // 表情の画像を先に読んでおく（切り替えでちらつかないように）
     for (const f of new Set(lines.map((l) => l[0]))) new Image().src = charaSrc(f);
     setTimeout(() => {
       const el = $("#navi");
       if (!el) return;
-      el.onclick = () => {
+      el.onclick = (e) => {
+        if (e.target.closest("a")) return; // 「やることを見る」はふつうにリンクとして動かす
         const prev = lines[i][0];
         i = (i + 1) % lines.length;
         el.innerHTML = draw(lines[i][0] !== prev);
@@ -635,7 +635,13 @@
     return `<section${cls}><h2>${title}<span class="cnt">${list.length}</span></h2>${list.map((it) => card(it, opts)).join("")}</section>`;
   }
 
+  // ホーム（ゲーム表示のとき）: ミツバだけの画面。やることのリスト・カンバンは「やること」のタブに
   function renderHome() {
+    if (!GAME()) return renderTodo();
+    view.innerHTML = naviHtml(data.items);
+  }
+
+  function renderTodo() {
     const items = data.items;
     const used = new Set();
     const take = (f) => items.filter((it) => !used.has(it.n) && f(it)).map((it) => (used.add(it.n), it));
@@ -660,12 +666,12 @@
       : !groups.length
         ? `<p class="empty">今やることはありません 🎉</p>`
         : groups.map(([title, list, opts]) => section(title, list, opts)).join("");
-    view.innerHTML = `${naviHtml(items)}<div class="vbar">${viewToggle(kanban)}</div>${body}${footer()}`;
+    view.innerHTML = `<div class="vbar">${viewToggle(kanban)}</div>${body}${footer()}`;
     view.querySelectorAll(".vtoggle button").forEach((b) => (b.onclick = () => {
       ls.set("homeView", b.dataset.view);
-      renderHome();
+      renderTodo();
     }));
-    if (kanban) bindKanban(renderHome);
+    if (kanban) bindKanban(renderTodo);
   }
 
   const viewToggle = (kanban) => `<div class="vtoggle" role="group" aria-label="表示">
@@ -1017,7 +1023,7 @@
     view.querySelectorAll(".theme button").forEach((b) => (b.onclick = () => {
       ls.set("theme", b.dataset.theme);
       applyTheme();
-      renderSettings(first);
+      render(); // タブ（ホームの有無）も合わせて描き直す
     }));
     const pushBox = $("#push");
     if (pushBox) {
@@ -1078,10 +1084,11 @@
   // ---- ルーティング ---------------------------------------------------------------
   function render() {
     const h = location.hash || "#/";
-    const tab = h.startsWith("#/all") ? "all" : h.startsWith("#/new") ? "new" : h.startsWith("#/settings") ? "settings" : h.startsWith("#/i/") ? "" : "home";
+    let tab = h.startsWith("#/todo") ? "todo" : h.startsWith("#/all") ? "all" : h.startsWith("#/new") ? "new" : h.startsWith("#/settings") ? "settings" : h.startsWith("#/i/") ? "" : "home";
+    if (tab === "home" && !GAME()) tab = "todo"; // 若葉の見た目にはホーム（ミツバ）が無いので、やることを出す
     document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === tab));
     $("#back").hidden = !h.startsWith("#/i/");
-    $("#title").textContent = { home: "やること", all: "一覧", new: "登録", settings: "設定" }[tab] || "To Do";
+    $("#title").textContent = { home: "ホーム", todo: "やること", all: "一覧", new: "登録", settings: "設定" }[tab] || "To Do";
     if (!token) return renderSettings(true);
     if (tab === "settings") return renderSettings();
     if (tab === "new") return renderNew();
@@ -1092,6 +1099,7 @@
     }
     if (h.startsWith("#/i/")) return renderIssue(parseInt(h.slice(4), 10));
     if (tab === "all") return renderAll();
+    if (tab === "todo") return renderTodo();
     return renderHome();
   }
 
