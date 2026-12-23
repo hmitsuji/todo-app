@@ -12,7 +12,7 @@
   const STATUS_ORDER = ["In Progress(Hot)", "In Progress", "確認待ち", "Claude", "Todo", "Backlog"];
   const STATUS_LABEL = { "In Progress(Hot)": "🔥 Hot", "In Progress": "着手中", "確認待ち": "👀 確認待ち", Claude: "🤖 Claude", Todo: "Todo", Backlog: "後回し" };
   const PREP = "🤖 Claude の下準備";
-  const VERSION = "2026-12-14.2"; // 設定画面の下に出す（新しい版になったかの確認用）
+  const VERSION = "2026-12-24.2"; // 設定画面の下に出す（新しい版になったかの確認用）
   const KBD = matchMedia("(pointer: fine)").matches; // マウス・トラックパッドの端末（MBP）。⌘+Enter の案内を出す
   // 通知（Web Push）の送信者の公開鍵。秘密鍵は Air の ~/.config/todo-push/vapid.pem（claude-dotfiles の always-on/todo-runner/push.py）
   const VAPID_PUBLIC = "BEIZoKiK1hUQV-nG3C6ReNCQe4uXVWR2-Lc89rI4MqsSU_rBXzkWybbtQUBx-TpIjI8UYDTCLlTQqTtGcp5LcDY";
@@ -556,7 +556,10 @@
   }
 
   // ---- ゲーム表示: ナビゲーター（ミツバ）・クリアの演出 ----------------
-  const GAME = () => ls.get("theme", "game") === "game";
+  const THEME = () => ls.get("theme", "game");
+  const GAME = () => THEME() === "game";
+  const KAIZOU = () => THEME() === "kaizou";
+  const NAVI_ON = () => GAME() || KAIZOU(); // ホーム（ナビゲーターの画面）がある見た目
   // 今日の完了の数（ミツバのセリフ用）。「完了」を押してから Air が閉じるまでの分を先に足しておく
   function clears() {
     const st = data && data.stats;
@@ -609,7 +612,7 @@
     return `<div id="navi" role="button" aria-label="${NAVI}のひとこと（押すと次へ）">${draw()}</div>`;
   }
   function celebrate(it) {
-    if (!GAME()) return;
+    if (!NAVI_ON()) return;
     const st = data && data.stats;
     if (st) {
       const b = ls.get("clearBonus", { day: "", n: 0 });
@@ -618,15 +621,154 @@
     const ov = document.createElement("div");
     ov.className = "clear";
     const bits = Array.from({ length: 28 }, (_, i) => `<i style="--x:${Math.random() * 100}vw;--d:${(Math.random() * 0.6).toFixed(2)}s;--h:${(i * 47) % 360}"></i>`).join("");
-    ov.innerHTML = `${bits}<div class="cbox"><img src="${charaSrc("joy")}" alt=""><div class="ctitle">QUEST CLEAR!</div>
-      <div class="csay">${NAVI}「${["おつかれさまです！", "やりましたね！", "さすがです〜！", "その調子です！"][Math.floor(Math.random() * 4)]}」</div><div class="cname">#${it.n} ${esc(it.title)}</div><div class="chint">タップで閉じる（Air が3分以内に閉じます）</div></div>`;
+    const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    ov.innerHTML = KAIZOU()
+      ? `<div class="cbox">${Chara.src("joy") ? `<img src="${Chara.src("joy")}" alt="">` : ""}<div class="ctitle">改造完了！！</div>
+      <div class="csay"><span class="who">${KZ.navi}</span>${pick(KZ.clear)}</div><div class="cname">#${it.n} ${esc(it.title)}</div><div class="chint">タップで閉じる（Air が3分以内に閉じます）</div></div>`
+      : `${bits}<div class="cbox"><img src="${charaSrc("joy")}" alt=""><div class="ctitle">QUEST CLEAR!</div>
+      <div class="csay">${NAVI}「${pick(["おつかれさまです！", "やりましたね！", "さすがです〜！", "その調子です！"])}」</div><div class="cname">#${it.n} ${esc(it.title)}</div><div class="chint">タップで閉じる（Air が3分以内に閉じます）</div></div>`;
     ov.onclick = () => ov.remove();
     document.body.appendChild(ov);
     setTimeout(() => ov.remove(), 3800);
   }
   function applyTheme() {
     document.body.classList.toggle("game", GAME());
-    document.querySelector('meta[name="theme-color"]').content = GAME() ? "#6fcdb3" : "#0f8a73";
+    document.body.classList.toggle("kaizou", KAIZOU());
+    document.body.classList.toggle("navi-on", NAVI_ON());
+    document.querySelector('meta[name="theme-color"]').content = GAME() ? "#6fcdb3" : KAIZOU() ? "#2f4f3e" : "#0f8a73";
+  }
+
+  // ---- 改蔵の見た目: 漫画の紙面と黒板。ナビゲーターは地丹くん -------------
+  // セリフ・黒板の文句はここだけにまとめる（好きに書き換えてよい）
+  const KZ = {
+    navi: "地丹",
+    hello: (h) => h < 5 ? "こんな時間まで起きてるんですか…。ボクは寝たいんですけど"
+      : h < 11 ? "朝からなんですか…。で、今日は何をボクに押しつけるんです？"
+      : h < 18 ? "どうせボクなんか、話しかけても無視されるんでしょう？"
+      : "夜ですよ。今日やり残したこと、ボクのせいにしないでくださいね",
+    many: (n) => `今日もう <b>${n}件</b> も片付けたんですか…。ボクの立場がないじゃないですか`,
+    over: (n, t) => `期限切れが <b>${n}件</b>…。いちばん古いのは ${t} ですよ。放っておくと、結局ボクのせいになるんですから`,
+    today: (n, t) => `今日が期限なのが <b>${n}件</b>。${t} をやらないと、またボクのせいにされるんでしょう？`,
+    fresh: (n) => `新しい動きが <b>${n}件</b>。カードの「NEW!」のやつです。どうせボクには関係ないですけど`,
+    blocked: (n, t) => `Claude が答えを待ってます（<b>${n}件</b>）。ボクより大事にされてますよね… ${t}`,
+    review: (n) => `確認待ちが <b>${n}件</b>。下書きはできてるんで、見て送るだけです。ボクがやったことにしていいですか？`,
+    none: "やること、ないです。…ボクの出番もないってことですね",
+    clear: ["…ボクの手柄にしておいていいですか？", "やればできるじゃないですか。ボクは何もしてませんけど", "これで一つ、ボクのせいにされることが減りました"],
+    empty: "今やることはありません。地丹くんが全部やっておきました（嘘）",
+    // 下に出す黒板の落書き（開くたびに3つ）
+    board: [
+      "「あとでやる」の「あと」は来ない",
+      "To Do を並べ替えているときが いちばん働いた気がする",
+      "優先度:高が7件ある時点で 何も優先されていない",
+      "完了ボタンより 先に押される 更新ボタン",
+      "確認待ち ＝ 確認する人（自分）待ち",
+      "「今日が期限」は 明日も 今日が期限",
+      "Claude に回した時点で 終わった気になる",
+      "やることリストに「やることリストを作る」",
+      "新しいアプリを入れると 生産性が上がった気がする",
+    ],
+  };
+  // 地丹くんの絵: 自分で選んだ絵を、この端末の IndexedDB にだけ置く。公開の Pages・リポジトリ・GitHub には上げない
+  // 表情は ふつう・心配・喜び の3つ。ふつうだけあれば、ほかの表情にもそれを使う
+  const FACES = [["normal", "ふつう"], ["worry", "心配"], ["joy", "喜び"]];
+  const Chara = {
+    urls: {},
+    db() {
+      return new Promise((ok, ng) => {
+        const r = indexedDB.open("todo-chara", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("img");
+        r.onsuccess = () => ok(r.result);
+        r.onerror = () => ng(r.error);
+      });
+    },
+    async tx(mode, f) {
+      const db = await this.db();
+      return new Promise((ok, ng) => {
+        const t = db.transaction("img", mode);
+        const req = f(t.objectStore("img"));
+        t.oncomplete = () => ok(req.result);
+        t.onerror = () => ng(t.error);
+      });
+    },
+    show(k, blob) {
+      if (this.urls[k]) URL.revokeObjectURL(this.urls[k]);
+      this.urls[k] = blob ? URL.createObjectURL(blob) : "";
+    },
+    async load() {
+      for (const [k] of FACES) this.show(k, await this.tx("readonly", (st) => st.get(k)).catch(() => null));
+    },
+    async put(k, file) {
+      const blob = await shrink(file);
+      await this.tx("readwrite", (st) => st.put(blob, k));
+      this.show(k, blob);
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // 勝手に消されないように頼む
+    },
+    async del(k) {
+      await this.tx("readwrite", (st) => st.delete(k));
+      this.show(k, null);
+    },
+    src(face) { return this.urls[face] || this.urls.normal || ""; },
+  };
+  // 大きな絵は長い辺 1400px に縮める（透過を残すため PNG はそのまま PNG、写真は JPEG）
+  async function shrink(file) {
+    const MAX = 1400;
+    let bmp;
+    try { bmp = await createImageBitmap(file); } catch (_) { throw new Error("この画像は読めませんでした"); }
+    const r = Math.min(1, MAX / Math.max(bmp.width, bmp.height));
+    if (r === 1 && file.size <= 3e6) return file;
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * r);
+    c.height = Math.round(bmp.height * r);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const png = file.type === "image/png" || file.type === "image/webp" || file.type === "image/gif";
+    return new Promise((ok) => c.toBlob(ok, png ? "image/png" : "image/jpeg", 0.9));
+  }
+
+  function kaizouNaviHtml(items) {
+    const L = clears() || { today: 0 };
+    const over = items.filter((it) => daysTo(it.due) !== null && daysTo(it.due) < 0).sort((a, b) => (a.due < b.due ? -1 : 1));
+    const todayDue = items.filter((it) => daysTo(it.due) === 0);
+    const review = items.filter((it) => it.status === "確認待ち");
+    const fresh = items.filter(isNew);
+    const blocked = items.filter((it) => data.sessions[it.n] && data.sessions[it.n].blocked);
+    const t = (it) => `「#${it.n} ${esc(it.title.length > 22 ? it.title.slice(0, 21) + "…" : it.title)}」`;
+    const out = [];
+    if (L.today >= 3) out.push(["joy", KZ.many(L.today)]);
+    if (over.length) out.push(["worry", KZ.over(over.length, t(over[0]))]);
+    if (todayDue.length) out.push(["normal", KZ.today(todayDue.length, t(todayDue[0]))]);
+    if (fresh.length) out.push(["normal", KZ.fresh(fresh.length)]);
+    if (blocked.length) out.push(["worry", KZ.blocked(blocked.length, t(blocked[0]))]);
+    if (review.length) out.push(["normal", KZ.review(review.length)]);
+    if (!out.length) out.push(["joy", KZ.none]);
+    out.unshift([out[0][0], KZ.hello(new Date().getHours())]);
+    let i = Math.min(1, out.length - 1);
+    const draw = () => `<div class="panel ${out[i][0]}${Chara.src("normal") ? " has-chara" : ""}"><div class="speed"></div>
+        ${Chara.src(out[i][0]) ? `<img class="kchara" src="${Chara.src(out[i][0])}" alt="${KZ.navi}">`
+          : `<div class="noimg"><span class="nm">${KZ.navi}</span><a href="#/settings">設定で絵を入れると、ここに立ちます ›</a></div>`}
+        <a class="scroll" href="#/todo">やることを見る ›</a>
+        <div class="bubble"><span class="who">${KZ.navi}</span>${out[i][1]}${out.length > 1 ? `<span class="next">タップで次へ（${i + 1}/${out.length}）</span>` : ""}</div></div>
+      ${boardHtml()}`;
+    setTimeout(() => {
+      const el = $("#navi");
+      if (!el) return;
+      el.onclick = (e) => {
+        if (e.target.closest("a")) return;
+        i = (i + 1) % out.length;
+        el.innerHTML = draw();
+      };
+    });
+    return `<div id="navi" class="kz" role="button" aria-label="${KZ.navi}のひとこと（押すと次へ）">${draw()}</div>`;
+  }
+  // 黒板の落書き（その日のうちは同じ3つ）
+  function boardHtml() {
+    const d = new Date();
+    let seed = d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate();
+    const pool = [...KZ.board], pick = [];
+    while (pick.length < 3 && pool.length) {
+      seed = (seed * 9301 + 49297) % 233280;
+      pick.push(pool.splice(seed % pool.length, 1)[0]);
+    }
+    return `<div class="board"><span class="bt">本日の黒板</span>${pick.map((x) => `<p>${esc(x)}</p>`).join("")}</div>`;
   }
 
   function section(title, list, opts = {}) {
@@ -637,8 +779,8 @@
 
   // ホーム（ゲーム表示のとき）: ミツバだけの画面。やることのリスト・カンバンは「やること」のタブに
   function renderHome() {
-    if (!GAME()) return renderTodo();
-    view.innerHTML = naviHtml(data.items);
+    if (!NAVI_ON()) return renderTodo();
+    view.innerHTML = KAIZOU() ? kaizouNaviHtml(data.items) : naviHtml(data.items);
   }
 
   function renderTodo() {
@@ -664,7 +806,7 @@
     const body = kanban
       ? kanbanHtml(items, "home")
       : !groups.length
-        ? `<p class="empty">今やることはありません 🎉</p>`
+        ? `<p class="empty">${KAIZOU() ? KZ.empty : "今やることはありません 🎉"}</p>`
         : groups.map(([title, list, opts]) => section(title, list, opts)).join("");
     view.innerHTML = `<div class="vbar">${viewToggle(kanban)}</div>${body}${footer()}`;
     view.querySelectorAll(".vtoggle button").forEach((b) => (b.onclick = () => {
@@ -679,7 +821,7 @@
     </div>`;
 
   function footer() {
-    return `<p class="foot">${data ? `更新 ${ago(data.at)}・Open ${data.items.length}件` : ""}</p>`;
+    return `${KAIZOU() && data ? boardHtml() : ""}<p class="foot">${data ? `更新 ${ago(data.at)}・Open ${data.items.length}件` : ""}</p>`;
   }
 
   function renderAll(q = ls.get("filter", { type: "", text: "" })) {
@@ -995,8 +1137,13 @@
         <p class="hint">ホーム画面に追加すると、アプリとして開けます（Safari の共有ボタン →「ホーム画面に追加」）。</p>
         <h2>見た目</h2>
         <div class="vtoggle theme" role="group" aria-label="見た目">
-          <button class="${GAME() ? "on" : ""}" data-theme="game">🎮 ゲーム</button><button class="${GAME() ? "" : "on"}" data-theme="plain">🌿 若葉（前の見た目）</button>
+          ${[["game", "🎮 ゲーム"], ["kaizou", "📓 改蔵"], ["plain", "🌿 若葉"]].map(([k, l]) => `<button class="${THEME() === k ? "on" : ""}" data-theme="${k}">${l}</button>`).join("")}
         </div>
+        ${KAIZOU() ? `<h2>地丹くんの絵（この端末だけ）</h2>
+        <p class="hint">選んだ絵はこの端末の中にだけ保存します。GitHub にもどこにも上げないので、ほかの人からは見えません（端末ごとに入れる）。背景を抜いた PNG がおすすめ。「ふつう」だけ入れれば、心配・喜びにもそれを使います。</p>
+        <div class="faces">${FACES.map(([k, l]) => `<div class="face">
+          <label><span class="fimg">${Chara.urls[k] ? `<img src="${Chara.urls[k]}" alt="">` : "＋"}</span><b>${l}</b><input type="file" accept="image/*" data-face="${k}" hidden></label>
+          ${Chara.urls[k] ? `<button data-del="${k}">消す</button>` : ""}</div>`).join("")}</div>` : ""}
         ${token && !first ? `<h2>通知</h2>
         <p class="hint">確認待ちになったとき・Claude が答えを待っているとき・返信が来たとき・送信したとき・朝のまとめ（8:30）に届きます。</p>
         <div id="push"><p class="hint">確認中…</p></div>` : ""}
@@ -1024,6 +1171,21 @@
       ls.set("theme", b.dataset.theme);
       applyTheme();
       render(); // タブ（ホームの有無）も合わせて描き直す
+    }));
+    view.querySelectorAll(".face input").forEach((inp) => (inp.onchange = async () => {
+      const f = inp.files[0];
+      if (!f) return;
+      try {
+        await Chara.put(inp.dataset.face, f);
+        toast("この端末に保存しました");
+      } catch (e) {
+        toast(e.message || "保存できませんでした", true);
+      }
+      renderSettings(first);
+    }));
+    view.querySelectorAll(".face button[data-del]").forEach((b) => (b.onclick = async () => {
+      await Chara.del(b.dataset.del).catch(() => {});
+      renderSettings(first);
     }));
     const pushBox = $("#push");
     if (pushBox) {
@@ -1085,7 +1247,7 @@
   function render() {
     const h = location.hash || "#/";
     let tab = h.startsWith("#/todo") ? "todo" : h.startsWith("#/all") ? "all" : h.startsWith("#/new") ? "new" : h.startsWith("#/settings") ? "settings" : h.startsWith("#/i/") ? "" : "home";
-    if (tab === "home" && !GAME()) tab = "todo"; // 若葉の見た目にはホーム（ミツバ）が無いので、やることを出す
+    if (tab === "home" && !NAVI_ON()) tab = "todo"; // 若葉の見た目にはホーム（ナビゲーター）が無いので、やることを出す
     document.querySelectorAll("#tabs a").forEach((a) => a.classList.toggle("on", a.dataset.tab === tab));
     $("#back").hidden = !h.startsWith("#/i/");
     $("#title").textContent = { home: "ホーム", todo: "やること", all: "一覧", new: "登録", settings: "設定" }[tab] || "To Do";
@@ -1130,6 +1292,10 @@
   }
   applyTheme();
   render();
+  // 地丹くんの絵は IndexedDB から非同期に読むので、読めたらホーム・設定を描き直す
+  Chara.load().then(() => {
+    if (Object.values(Chara.urls).some(Boolean) && KAIZOU() && document.querySelector("#navi.kz, .faces")) render();
+  }, () => {});
   renderUsage();
   refresh(true);
 })();
