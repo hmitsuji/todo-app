@@ -1,6 +1,6 @@
 // アプリの画面（HTML・JS・CSS）だけをキャッシュする。GitHub API の応答は扱わない（常にネットから）。
 // 画面はネット優先: 更新をすぐ反映し、つながらないときだけキャッシュで開く。
-const CACHE = "todo-app-v12";
+const CACHE = "todo-app-v13";
 const SHELL = ["./", "index.html", "style.css", "md.js", "attach.js", "app.js", "manifest.webmanifest", "icons/mi-180.png", "icons/mi-192.png", "chara/normal.webp", "chara/joy.webp", "chara/worry.webp"];
 
 self.addEventListener("install", (e) => {
